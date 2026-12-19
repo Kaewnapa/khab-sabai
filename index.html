@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d47a1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>ขับสบาย</title>
+<meta name="apple-mobile-web-app-title" content="ขับสบาย">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&display=swap">
+<style>
+:root{--blue:#0d47a1;--blue2:#1565c0;--ink:#0f172a;--mute:#64748b;--ok:#16a34a;--warn:#f59e0b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:Sarabun,system-ui,sans-serif;color:var(--ink);background:#e5e7eb}
+#map{position:fixed;inset:0}
+button{font:inherit;cursor:pointer;border:0}
+.hide{display:none!important}
+
+/* ป้ายบอกทางด้านบน */
+#banner{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));background:var(--blue);color:#fff;border-radius:18px;box-shadow:0 6px 20px rgba(0,0,0,.35);overflow:hidden;z-index:5}
+#bTop{display:flex;gap:12px;align-items:center;padding:12px 14px}
+#bIcon{width:78px;height:78px;flex:none}
+#bDist{font-size:34px;font-weight:800;line-height:1}
+#bText{font-size:20px;font-weight:600;line-height:1.25;margin-top:4px}
+#bHint{font-size:12px;opacity:.75;margin-top:2px}
+#lanes{display:flex;justify-content:center;gap:4px;background:#0a3880;padding:6px 8px}
+.lane{width:40px;height:44px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+.lane.on{background:#fff}
+.lane svg{width:34px;height:34px}
+#bNext{display:flex;align-items:center;gap:8px;background:#08306b;padding:6px 14px;font-size:15px}
+#bNext svg{width:26px;height:26px}
+
+/* ปุ่มลอย */
+#fabs{position:fixed;right:10px;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;z-index:4}
+.fab{width:52px;height:52px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25);font-weight:800;font-size:15px;color:var(--blue)}
+.fab.act{background:var(--blue);color:#fff}
+
+/* แผงด้านล่าง */
+#sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.2);padding:12px 14px calc(14px + env(safe-area-inset-bottom));z-index:5;max-height:60vh;overflow:auto}
+#sForm{display:flex;gap:8px}
+#q{flex:1;font:inherit;font-size:17px;padding:12px 14px;border:2px solid #cbd5e1;border-radius:12px;min-width:0}
+#q:focus{outline:none;border-color:var(--blue2)}
+.btn{background:var(--blue);color:#fff;border-radius:12px;padding:12px 16px;font-size:17px;font-weight:600}
+.btn.alt{background:#e2e8f0;color:var(--ink)}
+.btn.go{background:var(--ok)}
+.btn.red{background:#dc2626}
+#results div{padding:12px 4px;border-bottom:1px solid #e2e8f0;font-size:16px}
+#results small{display:block;color:var(--mute);font-size:13px}
+#tip{color:var(--mute);font-size:14px;margin:8px 2px 0}
+#sum{font-size:22px;font-weight:800;margin:4px 0 2px}
+#sumSub{color:var(--mute);font-size:15px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row .btn{flex:1}
+
+/* แถบล่างตอนนำทาง */
+#hud{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.2);padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;z-index:5}
+#hud .big{font-size:22px;font-weight:800}
+#hud .sub{color:var(--mute);font-size:14px}
+#spd{width:58px;height:58px;border-radius:50%;border:4px solid var(--blue);display:grid;place-items:center;text-align:center;line-height:1;font-weight:800;font-size:20px;flex:none}
+#spd small{display:block;font-size:10px;font-weight:600;color:var(--mute)}
+#hud .grow{flex:1}
+
+#toast{position:fixed;left:50%;top:45%;transform:translateX(-50%);background:rgba(15,23,42,.9);color:#fff;padding:10px 16px;border-radius:12px;font-size:16px;z-index:9;max-width:85vw;text-align:center}
+
+/* หมุดตำแหน่งรถ */
+.puck{width:46px;height:46px}
+.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{bottom:calc(120px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="banner" class="hide">
+  <div id="bTop">
+    <div id="bIcon"></div>
+    <div style="flex:1;min-width:0">
+      <div id="bDist">–</div>
+      <div id="bText">–</div>
+      <div id="bHint">แตะป้ายเพื่อดูทางแยกข้างหน้าแบบ 3D</div>
+    </div>
+  </div>
+  <div id="lanes" class="hide"></div>
+  <div id="bNext" class="hide"></div>
+</div>
+
+<div id="fabs">
+  <button class="fab act" id="b3d">3D</button>
+  <button class="fab" id="bMute" title="เสียง">🔊</button>
+  <button class="fab" id="bCenter" title="กลับมาที่รถ">◎</button>
+</div>
+
+<div id="sheet">
+  <div id="pSearch">
+    <form id="sForm"><input id="q" placeholder="ค้นหาปลายทาง เช่น เซ็นทรัลพระราม 2" autocomplete="off"><button class="btn">ค้นหา</button></form>
+    <div id="results"></div>
+    <div id="tip">หรือแตะบนแผนที่เพื่อปักหมุดปลายทาง</div>
+  </div>
+  <div id="pRoute" class="hide">
+    <div id="sum">–</div>
+    <div id="sumSub">–</div>
+    <div class="row">
+      <button class="btn go" id="bStart">เริ่มนำทาง</button>
+      <button class="btn alt" id="bSim">ทดลองขับ</button>
+      <button class="btn alt" id="bCancel">ยกเลิก</button>
+    </div>
+  </div>
+</div>
+
+<div id="hud" class="hide">
+  <div id="spd">0<small>กม./ชม.</small></div>
+  <div class="grow">
+    <div class="big" id="hEta">–</div>
+    <div class="sub" id="hRem">–</div>
+  </div>
+  <button class="btn red" id="bStop">จบ</button>
+</div>
+
+<div id="toast" class="hide"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>if(!window.maplibregl)document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;left:16px;right:16px;top:30%;background:#fff;border-radius:16px;padding:18px;font-size:17px;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:20">โหลดแผนที่ไม่ได้<br><small style="color:#64748b">แอพนี้ต้องเปิดผ่านลิงก์ https (เช่น GitHub Pages) ในเบราว์เซอร์ Chrome ถึงจะโหลดแผนที่และใช้ GPS ได้</small></div>');</script>
+<script>
+{
+/* ========== ค่าตั้งต้น ========== */
+const STYLE='https://tiles.openfreemap.org/styles/liberty';          // แผนที่ฟรี ไม่ต้องใช้คีย์
+const OSRM='https://router.project-osrm.org/route/v1/driving/';      // คำนวณเส้นทางฟรี
+const NOMI='https://nominatim.openstreetmap.org/search';             // ค้นหาสถานที่ฟรี
+const $=id=>document.getElementById(id);
+const RAD=Math.PI/180, ER=6371000;
+
+let me=null, meHead=0, meSpeed=0, meAcc=99;
+let dest=null, destLabel='', rt=null;
+let nav=false, sim=null, follow=true, is3D=true, muted=false;
+let lastIdx=0, offCount=0, lastReroute=0, spoken={}, previewUntil=0, wakeLock=null, lastStep=-1;
+let hasFix=false;
+
+/* ========== เรขาคณิต ========== */
+function dist(a,b){const dLa=(b[1]-a[1])*RAD,dLo=(b[0]-a[0])*RAD;const x=Math.sin(dLa/2)**2+Math.cos(a[1]*RAD)*Math.cos(b[1]*RAD)*Math.sin(dLo/2)**2;return 2*ER*Math.asin(Math.sqrt(x));}
+function brg(a,b){const y=Math.sin((b[0]-a[0])*RAD)*Math.cos(b[1]*RAD);const x=Math.cos(a[1]*RAD)*Math.sin(b[1]*RAD)-Math.sin(a[1]*RAD)*Math.cos(b[1]*RAD)*Math.cos((b[0]-a[0])*RAD);return (Math.atan2(y,x)/RAD+360)%360;}
+function projSeg(p,a,b){const k=Math.cos(p[1]*RAD);const ax=a[0]*k,ay=a[1],dx=(b[0]-a[0])*k,dy=b[1]-a[1],px=p[0]*k,py=p[1];const L=dx*dx+dy*dy;let t=L?((px-ax)*dx+(py-ay)*dy)/L:0;t=Math.max(0,Math.min(1,t));const pt=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];return {t,pt,d:dist(p,pt)};}
+function pointAt(d){const c=rt.coords,cum=rt.cum;if(d<=0)return c[0];if(d>=rt.total)return c[c.length-1];let lo=0,hi=cum.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(cum[m]<=d)lo=m;else hi=m;}const seg=cum[hi]-cum[lo]||1,t=(d-cum[lo])/seg;return [c[lo][0]+(c[hi][0]-c[lo][0])*t,c[lo][1]+(c[hi][1]-c[lo][1])*t];}
+
+/* ========== ข้อความภาษาไทย ========== */
+const MOD={'left':'เลี้ยวซ้าย','right':'เลี้ยวขวา','slight left':'เบี่ยงซ้าย','slight right':'เบี่ยงขวา','sharp left':'เลี้ยวซ้ายหักศอก','sharp right':'เลี้ยวขวาหักศอก','straight':'ตรงไป','uturn':'กลับรถ'};
+const SIDE=m=>m&&m.includes('left')?'ซ้าย':m&&m.includes('right')?'ขวา':'';
+function road(s){return s.name||s.ref||'';}
+function instr(s){
+  const m=s.maneuver,t=m.type,mod=m.modifier||'straight',r=road(s);let x;
+  switch(t){
+    case 'depart':x='ออกเดินทาง'+(r?' ไปตาม'+r:'');return x;
+    case 'arrive':return 'ถึงจุดหมาย'+(SIDE(mod)?' อยู่ทาง'+SIDE(mod):'');
+    case 'roundabout':case 'rotary':x='เข้าวงเวียน ออกทางที่ '+(m.exit||1);break;
+    case 'roundabout turn':x='ที่วงเวียน '+(MOD[mod]||'ตรงไป');break;
+    case 'exit roundabout':case 'exit rotary':x='ออกจากวงเวียน';break;
+    case 'fork':x=mod==='straight'?'ทางแยก ตรงไป':'ทางแยก ชิด'+SIDE(mod);break;
+    case 'merge':x='รวมเลน'+(SIDE(mod)?' ชิด'+SIDE(mod):'');break;
+    case 'on ramp':x='เข้าทางขึ้น'+(SIDE(mod)?'ด้าน'+SIDE(mod):'');break;
+    case 'off ramp':x='ออกทางลง'+(SIDE(mod)?'ด้าน'+SIDE(mod):'');break;
+    case 'end of road':x='สุดทาง '+(MOD[mod]||'');break;
+    case 'continue':x=mod==='straight'?'ตรงไป':MOD[mod]||'ไปต่อ';break;
+    case 'new name':x='ตรงไป';break;
+    default:x=MOD[mod]||'ไปต่อ';
+  }
+  if(s.destinations)x+=' ไป '+s.destinations;
+  else if(r)x+=' เข้าสู่ '+r;
+  return x;
+}
+function fmtD(d){return d<1000?Math.max(10,Math.round(d/10)*10)+' ม.':(d/1000).toFixed(d<10000?1:0)+' กม.';}
+function sayD(d){return d<1000?Math.round(d/50)*50+' เมตร':(d/1000).toFixed(1)+' กิโลเมตร';}
+function fmtT(sec){const m=Math.round(sec/60);return m<60?m+' นาที':Math.floor(m/60)+' ชม. '+(m%60)+' นาที';}
+function clock(sec){const d=new Date(Date.now()+sec*1000);return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');}
+
+/* ========== ไอคอนลูกศร ========== */
+const ANG={'straight':0,'slight right':40,'right':90,'sharp right':135,'slight left':-40,'left':-90,'sharp left':-135};
+function arrow(type,mod,exit,col='#fff',dim='rgba(255,255,255,.35)'){
+  const svg=b=>`<svg viewBox="0 0 100 100" width="100%" height="100%">${b}</svg>`;
+  if(type==='arrive')return svg(`<path d="M50 12c-15 0-26 11-26 25 0 19 26 51 26 51s26-32 26-51c0-14-11-25-26-25z" fill="${col}"/><circle cx="50" cy="37" r="10" fill="#0d47a1"/>`);
+  if(/roundabout|rotary/.test(type)&&!/^exit/.test(type)){
+    return svg(`<circle cx="50" cy="44" r="22" fill="none" stroke="${col}" stroke-width="9"/><path d="M50 95V66" stroke="${col}" stroke-width="11" stroke-linecap="round"/><text x="50" y="54" text-anchor="middle" font-size="28" font-weight="800" fill="${col}" font-family="Sarabun,sans-serif">${exit||''}</text>`);
+  }
+  if(mod==='uturn')return svg(`<path d="M34 92V44a16 16 0 0 1 32 0v14" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round"/><path d="M66 76L53 58h26z" fill="${col}"/>`);
+  const a=(ANG[mod]??0)*RAD,ex=50+30*Math.sin(a),ey=48-30*Math.cos(a);
+  const tx=ex+16*Math.sin(a),ty=ey-16*Math.cos(a),bx=13*Math.cos(a),by=13*Math.sin(a);
+  return svg(`<path d="M50 94V48L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M${tx.toFixed(1)} ${ty.toFixed(1)}L${(ex+bx).toFixed(1)} ${(ey+by).toFixed(1)}L${(ex-bx).toFixed(1)} ${(ey-by).toFixed(1)}z" fill="${col}"/>`);
+}
+function laneHTML(lanes){
+  return lanes.map(l=>{const ind=(l.indications&&l.indications.length?l.indications:['straight']);const c=l.valid?'#0d47a1':'rgba(255,255,255,.55)';
+    const ic=ind.map(i=>i==='none'?'straight':i);
+    return `<div class="lane${l.valid?' on':''}">${arrow('turn',ic[0],0,c)}</div>`;}).join('');
+}
+
+/* ========== เสียงพูด ========== */
+let thVoice=null;
+function pickVoice(){const v=speechSynthesis.getVoices();thVoice=v.find(x=>/th/i.test(x.lang))||null;}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
+function say(t){if(muted||!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='th-TH';if(thVoice)u.voice=thVoice;u.rate=1.05;speechSynthesis.speak(u);}
+
+function toast(t,ms=2500){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.add('hide'),ms);}
+
+/* ========== แผนที่ ========== */
+const map=new maplibregl.Map({container:'map',style:STYLE,center:[100.5018,13.7563],zoom:12,pitch:0,maxPitch:75,attributionControl:{compact:true}});
+const puckEl=document.createElement('div');puckEl.className='puck';
+puckEl.innerHTML='<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="rgba(21,101,192,.18)"/><path d="M23 5L37 37 23 30 9 37z" fill="#1565c0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+const puck=new maplibregl.Marker({element:puckEl,rotationAlignment:'map',pitchAlignment:'map'});
+const destEl=document.createElement('div');destEl.innerHTML='<svg width="36" height="46" viewBox="0 0 36 46"><path d="M18 1C8.6 1 1 8.4 1 17.6 1 30 18 45 18 45s17-15 17-27.4C35 8.4 27.4 1 18 1z" fill="#dc2626" stroke="#fff" stroke-width="2"/><circle cx="18" cy="17" r="6" fill="#fff"/></svg>';
+const destM=new maplibregl.Marker({element:destEl,anchor:'bottom'});
+
+map.on('load',()=>{
+  const st=map.getStyle();
+  const firstSym=(st.layers.find(l=>l.type==='symbol')||{}).id;
+  // ตึก 3D (ถ้าสไตล์ยังไม่มี)
+  if(!st.layers.some(l=>l.type==='fill-extrusion')){
+    const src=Object.keys(st.sources).find(k=>st.sources[k].type==='vector');
+    if(src)map.addLayer({id:'b3d',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:14,
+      paint:{'fill-extrusion-color':'#d6d0c4','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.85}},firstSym);
+  }
+  map.addSource('route',{type:'geojson',data:empty()});
+  map.addSource('man',{type:'geojson',data:empty()});
+  map.addLayer({id:'rCase',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#0b2f6b','line-width':['interpolate',['linear'],['zoom'],12,6,18,26]}},firstSym);
+  map.addLayer({id:'rLine',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#2f7bff','line-width':['interpolate',['linear'],['zoom'],12,3.5,18,18]}},firstSym);
+  map.addLayer({id:'manPt',type:'circle',source:'man',paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,4,18,12],'circle-color':'#fff','circle-stroke-color':'#0b2f6b','circle-stroke-width':4}});
+});
+function empty(){return {type:'FeatureCollection',features:[]};}
+function line(c){return {type:'Feature',geometry:{type:'LineString',coordinates:c}};}
+
+map.on('dragstart',()=>{if(nav)follow=false;$('bCenter').classList.add('act');});
+map.on('click',e=>{if(nav)return;setDest([e.lngLat.lng,e.lngLat.lat],'จุดที่ปักหมุด');});
+
+/* ========== GPS ========== */
+if('geolocation' in navigator){
+  navigator.geolocation.watchPosition(p=>{
+    if(sim)return;
+    const c=[p.coords.longitude,p.coords.latitude];
+    onPos(c,p.coords.heading,p.coords.speed,p.coords.accuracy);
+  },err=>{if(!hasFix)toast('ใช้ GPS ไม่ได้: '+(err.code===1?'ยังไม่อนุญาตตำแหน่ง':'หาสัญญาณไม่เจอ'),4000);},
+  {enableHighAccuracy:true,maximumAge:0,timeout:15000});
+}else toast('อุปกรณ์นี้ไม่รองรับ GPS');
+
+function onPos(c,heading,speed,acc){
+  const prev=me;me=c;meAcc=acc||10;meSpeed=speed!=null&&!isNaN(speed)?speed:(prev?meSpeed:0);
+  if(heading!=null&&!isNaN(heading)&&meSpeed>1)meHead=heading;else if(prev&&dist(prev,c)>3)meHead=brg(prev,c);
+  puck.setLngLat(c).setRotation(meHead);
+  if(!hasFix){hasFix=true;puck.addTo(map);if(!nav&&!dest)map.jumpTo({center:c,zoom:15});}
+  if(nav)tick();
+}
+
+/* ========== ค้นหา ========== */
+$('sForm').onsubmit=async e=>{
+  e.preventDefault();const q=$('q').value.trim();if(!q)return;
+  $('q').blur();$('results').innerHTML='<div>กำลังค้นหา…</div>';
+  const c=me||[map.getCenter().lng,map.getCenter().lat];
+  const vb=[c[0]-1,c[1]+1,c[0]+1,c[1]-1].join(',');
+  try{
+    const r=await fetch(`${NOMI}?format=jsonv2&limit=8&countrycodes=th&accept-language=th&viewbox=${vb}&q=${encodeURIComponent(q)}`);
+    const js=await r.json();
+    if(!js.length){$('results').innerHTML='<div>ไม่พบสถานที่ ลองพิมพ์ชื่ออื่น หรือแตะปักหมุดบนแผนที่</div>';return;}
+    $('results').innerHTML='';
+    js.forEach(it=>{
+      const d=document.createElement('div');const nm=it.name||it.display_name.split(',')[0];
+      const far=dist(c,[+it.lon,+it.lat]);
+      d.innerHTML='';const b=document.createElement('b');b.textContent=nm;const s=document.createElement('small');s.textContent=fmtD(far)+' · '+it.display_name;
+      d.append(b,s);d.onclick=()=>{$('results').innerHTML='';setDest([+it.lon,+it.lat],nm);};
+      $('results').append(d);
+    });
+  }catch(err){$('results').innerHTML='<div>ค้นหาไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต</div>';}
+};
+
+/* ========== คำนวณเส้นทาง ========== */
+async function getRoute(from,to){
+  let url=`${OSRM}${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson&steps=true`;
+  if(nav&&meSpeed>2)url+=`&bearings=${Math.round(meHead)},60;`;
+  const r=await fetch(url);const js=await r.json();
+  if(js.code!=='Ok'||!js.routes.length)throw new Error(js.message||'no route');
+  return build(js.routes[0]);
+}
+function build(route){
+  const coords=[],steps=[];
+  route.legs[0].steps.forEach(s=>{
+    const g=s.geometry.coordinates;let start;
+    if(!coords.length){start=0;coords.push(...g);}else{start=coords.length-1;coords.push(...g.slice(1));}
+    steps.push(Object.assign({},s,{startIdx:start}));
+  });
+  const cum=[0];for(let i=1;i<coords.length;i++)cum.push(cum[i-1]+dist(coords[i-1],coords[i]));
+  steps.forEach(s=>s.startDist=cum[s.startIdx]);
+  return {coords,cum,steps,total:cum[cum.length-1],duration:route.duration};
+}
+async function setDest(c,label){
+  dest=c;destLabel=label;destM.setLngLat(c).addTo(map);
+  const from=me||[map.getCenter().lng,map.getCenter().lat];
+  if(!me)toast('ยังไม่มีตำแหน่ง GPS ใช้กลางแผนที่เป็นจุดเริ่มแทน',3000);
+  $('pSearch').classList.add('hide');$('pRoute').classList.remove('hide');
+  $('sum').textContent='กำลังคำนวณเส้นทาง…';$('sumSub').textContent=label;
+  try{
+    rt=await getRoute(from,c);lastIdx=0;
+    map.getSource('route').setData(line(rt.coords));
+    $('sum').textContent=fmtD(rt.total)+' · '+fmtT(rt.duration);
+    $('sumSub').textContent='ไป '+label+' · ถึงประมาณ '+clock(rt.duration);
+    const b=new maplibregl.LngLatBounds();rt.coords.forEach(p=>b.extend(p));
+    map.fitBounds(b,{padding:{top:60,bottom:220,left:40,right:40},pitch:0,bearing:0,duration:800});
+  }catch(e){$('sum').textContent='หาเส้นทางไม่ได้';$('sumSub').textContent='ลองเลือกจุดอื่น หรือรอสักครู่แล้วลองใหม่';}
+}
+function cancelRoute(){
+  dest=null;rt=null;destM.remove();
+  if(map.getSource('route')){map.getSource('route').setData(empty());map.getSource('man').setData(empty());}
+  $('pRoute').classList.add('hide');$('pSearch').classList.remove('hide');
+}
+$('bCancel').onclick=cancelRoute;
+
+/* ========== เริ่ม / จบ การนำทาง ========== */
+async function startNav(simulate){
+  if(!rt)return;
+  nav=true;follow=true;spoken={};lastStep=-1;offCount=0;lastIdx=0;
+  $('sheet').classList.add('hide');$('hud').classList.remove('hide');$('banner').classList.remove('hide');$('bCenter').classList.remove('act');
+  try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}
+  say(simulate?'เริ่มทดลองขับ':'เริ่มนำทาง ไป '+destLabel);
+  if(simulate)startSim();else if(me)tick();
+}
+function stopNav(){
+  nav=false;stopSim();
+  $('banner').classList.add('hide');$('hud').classList.add('hide');$('sheet').classList.remove('hide');
+  try{wakeLock&&wakeLock.release();}catch(e){}wakeLock=null;
+  map.easeTo({pitch:0,bearing:0,zoom:14,padding:{top:0,bottom:0,left:0,right:0},duration:600});
+  cancelRoute();
+}
+$('bStart').onclick=()=>startNav(false);
+$('bSim').onclick=()=>startNav(true);
+$('bStop').onclick=stopNav;
+
+/* ========== ทดลองขับ (จำลองวิ่งตามเส้นทาง) ========== */
+function startSim(){
+  let d=0;const v=50/3.6; // 50 กม./ชม.
+  sim=setInterval(()=>{
+    if(!rt)return;
+    // ชะลอใกล้ทางเลี้ยว
+    const nx=rt.steps.find(s=>s.startDist>d+1);const near=nx&&nx.startDist-d<120;
+    const sp=near?v*.55:v;d+=sp*0.5;
+    if(d>=rt.total){d=rt.total;}
+    const p=pointAt(d),q=pointAt(d+8);
+    onPos(p,brg(p,q),sp,5);
+    if(d>=rt.total)stopSim();
+  },500);
+}
+function stopSim(){if(sim){clearInterval(sim);sim=null;}}
+
+/* ========== ทุกครั้งที่ตำแหน่งเปลี่ยน ========== */
+function snap(p){
+  const c=rt.coords;let best={d:1e9,i:0,t:0,pt:c[0]};
+  const scan=(a,b)=>{for(let i=a;i<b;i++){const r=projSeg(p,c[i],c[i+1]);if(r.d<best.d)best={d:r.d,i,t:r.t,pt:r.pt};}};
+  scan(Math.max(0,lastIdx-3),Math.min(c.length-1,lastIdx+400));
+  if(best.d>60)scan(0,c.length-1);
+  lastIdx=best.i;
+  const along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]||0);
+  return {along,pt:best.pt,d:best.d,i:best.i};
+}
+function tick(){
+  if(!rt||!me)return;
+  const s=snap(me);
+  // หลุดเส้นทาง → คำนวณใหม่
+  if(s.d>45&&meAcc<60)offCount++;else offCount=0;
+  if(offCount>=3&&Date.now()-lastReroute>8000){reroute();return;}
+
+  const steps=rt.steps;let k=0;
+  for(let i=0;i<steps.length;i++){if(steps[i].startDist<=s.along+2)k=i;else break;}
+  const next=steps[k+1],remain=rt.total-s.along;
+
+  // จุดหมาย
+  if(remain<25||(!next&&remain<40)){
+    if(!spoken.arr){spoken.arr=1;say('ถึงจุดหมายแล้ว');toast('ถึงจุดหมายแล้ว',4000);setTimeout(stopNav,2500);}
+    return;
+  }
+
+  // เส้นที่เหลือ
+  map.getSource('route').setData(line([s.pt,...rt.coords.slice(s.i+1)]));
+
+  // ป้ายบอกทาง
+  const dMan=next?next.startDist-s.along:remain;
+  if(next){
+    const m=next.maneuver;
+    $('bIcon').innerHTML=arrow(m.type,m.modifier||'straight',m.exit);
+    $('bDist').textContent=fmtD(dMan);
+    $('bText').textContent=instr(next);
+    map.getSource('man').setData({type:'Feature',geometry:{type:'Point',coordinates:m.location}});
+    const lanes=next.intersections&&next.intersections[0]&&next.intersections[0].lanes;
+    if(lanes&&lanes.length>1&&dMan<1200){$('lanes').innerHTML=laneHTML(lanes);$('lanes').classList.remove('hide');}
+    else $('lanes').classList.add('hide');
+    const after=steps[k+2];
+    if(after&&after.startDist-next.startDist<250){
+      $('bNext').innerHTML=`<span>จากนั้น</span><span style="width:26px;height:26px;display:inline-block">${arrow(after.maneuver.type,after.maneuver.modifier||'straight',after.maneuver.exit)}</span><span>${esc(instr(after))}</span>`;
+      $('bNext').classList.remove('hide');
+    }else $('bNext').classList.add('hide');
+    voice(k+1,next,after,dMan);
+  }
+
+  // แถบล่าง
+  const sec=rt.duration*(remain/rt.total);
+  $('hEta').textContent='ถึง '+clock(sec);
+  $('hRem').textContent=fmtD(remain)+' · '+fmtT(sec);
+  $('spd').innerHTML=Math.round(meSpeed*3.6)+'<small>กม./ชม.</small>';
+
+  // ตำแหน่งรถบนเส้น + กล้อง
+  const onRoute=s.d<30;const pos=onRoute?s.pt:me;
+  const head=onRoute?brg(pointAt(s.along),pointAt(s.along+30)):meHead;
+  puck.setLngLat(pos).setRotation(head);
+  if(follow&&Date.now()>previewUntil){
+    const junction=next&&dMan<280&&next.maneuver.type!=='arrive';
+    const zoom=junction?18.3:meSpeed>22?15.8:16.9;
+    const pitch=is3D?(junction?70:58):0;
+    const h=map.getContainer().clientHeight;
+    map.easeTo({center:pos,bearing:head,pitch,zoom,padding:{top:h*0.42,bottom:0,left:0,right:0},duration:sim?480:950,easing:t=>t});
+  }
+}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+/* เสียงเตือนล่วงหน้า */
+function voice(n,next,after,d){
+  const sp=spoken[n]||(spoken[n]={});
+  const txt=instr(next);
+  const then=after&&after.startDist-next.startDist<150?' แล้ว'+instr(after):'';
+  if(n!==lastStep){lastStep=n;if(d>1500){say('ตรงไปอีก '+sayD(d));sp.far=1;}}
+  const far=meSpeed>20?900:500, mid=meSpeed>20?350:180, now=meSpeed>20?80:40;
+  if(d<=far&&d>mid+60&&!sp.a){sp.a=1;say('อีก '+sayD(d)+' '+txt);}
+  else if(d<=mid&&d>now+20&&!sp.b){sp.b=1;sp.a=1;say('อีก '+sayD(d)+' '+txt+then);}
+  else if(d<=now&&!sp.c){sp.c=sp.b=sp.a=1;say(txt+then);}
+}
+
+async function reroute(){
+  lastReroute=Date.now();offCount=0;toast('ออกนอกเส้นทาง กำลังหาเส้นทางใหม่…');say('กำลังคำนวณเส้นทางใหม่');
+  try{rt=await getRoute(me,dest);lastIdx=0;spoken={};lastStep=-1;tick();}
+  catch(e){toast('หาเส้นทางใหม่ไม่ได้ จะลองอีกครั้ง');}
+}
+
+/* ========== ดูทางแยกล่วงหน้า (แตะป้าย) ========== */
+$('banner').onclick=()=>{
+  if(!rt||!me)return;
+  const s=snap(me);const next=rt.steps.find(x=>x.startDist>s.along+2);if(!next)return;
+  const a=pointAt(next.startDist-60),loc=next.maneuver.location;
+  previewUntil=Date.now()+6000;
+  map.flyTo({center:loc,bearing:brg(a,loc),pitch:72,zoom:18.6,padding:{top:map.getContainer().clientHeight*0.25,bottom:0,left:0,right:0},duration:1200});
+  toast('ภาพทางแยกข้างหน้า · '+instr(next),3000);
+  setTimeout(()=>{if(nav)tick();},6100);
+};
+
+/* ========== ปุ่มลอย ========== */
+$('b3d').onclick=()=>{is3D=!is3D;$('b3d').classList.toggle('act',is3D);$('b3d').textContent=is3D?'3D':'2D';
+  if(map.getLayer('b3d'))map.setLayoutProperty('b3d','visibility',is3D?'visible':'none');
+  if(!nav)map.easeTo({pitch:is3D?55:0,duration:500});else tick();};
+$('bMute').onclick=()=>{muted=!muted;$('bMute').textContent=muted?'🔇':'🔊';if(muted)speechSynthesis.cancel();};
+$('bCenter').onclick=()=>{follow=true;previewUntil=0;$('bCenter').classList.remove('act');
+  if(nav)tick();else if(me)map.easeTo({center:me,zoom:16,duration:600});};
+
+document.addEventListener('visibilitychange',async()=>{if(nav&&document.visibilityState==='visible'&&!wakeLock){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}});
+}
+</script>
+</body>
+</html>
