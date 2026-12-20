@@ -8,6 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>ขับสบาย</title>
 <meta name="apple-mobile-web-app-title" content="ขับสบาย">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&display=swap">
 <style>
@@ -453,5 +456,6 @@ $('bCenter').onclick=()=>{follow=true;previewUntil=0;$('bCenter').classList.remo
 document.addEventListener('visibilitychange',async()=>{if(nav&&document.visibilityState==='visible'&&!wakeLock){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}});
 }
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
