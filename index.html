@@ -67,6 +67,12 @@ button{font:inherit;cursor:pointer;border:0}
 
 #toast{position:fixed;left:50%;top:45%;transform:translateX(-50%);background:rgba(15,23,42,.9);color:#fff;padding:10px 16px;border-radius:12px;font-size:16px;z-index:9;max-width:85vw;text-align:center}
 
+/* ภาพ 3D ทางแยกข้างหน้า */
+#jv{position:fixed;left:8px;right:8px;top:170px;height:min(36vh,290px);border-radius:16px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:4;background:#dfe5d6;border:3px solid #fff}
+#jvC{width:100%;height:100%;display:block}
+#jvDist{position:absolute;left:10px;top:8px;background:rgba(13,71,161,.92);color:#fff;font-weight:800;font-size:22px;padding:2px 10px;border-radius:10px}
+#jvTag{position:absolute;right:8px;bottom:6px;font-size:12px;color:#334155;background:rgba(255,255,255,.75);padding:1px 8px;border-radius:8px}
+
 /* หมุดตำแหน่งรถ */
 .puck{width:46px;height:46px}
 .maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{bottom:calc(120px + env(safe-area-inset-bottom))}
@@ -120,9 +126,12 @@ button{font:inherit;cursor:pointer;border:0}
   <button class="btn red" id="bStop">จบ</button>
 </div>
 
+<div id="jv" class="hide"><canvas id="jvC"></canvas><div id="jvDist">–</div><div id="jvTag">ภาพ 3D ทางแยก · แตะเพื่อซ่อน</div></div>
+
 <div id="toast" class="hide"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="jv3d.js"></script>
 <script>if(!window.maplibregl)document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;left:16px;right:16px;top:30%;background:#fff;border-radius:16px;padding:18px;font-size:17px;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:20">โหลดแผนที่ไม่ได้<br><small style="color:#64748b">แอพนี้ต้องเปิดผ่านลิงก์ https (เช่น GitHub Pages) ในเบราว์เซอร์ Chrome ถึงจะโหลดแผนที่และใช้ GPS ได้</small></div>');</script>
 <script>
 {
@@ -219,6 +228,14 @@ map.on('load',()=>{
     if(src)map.addLayer({id:'b3d',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:14,
       paint:{'fill-extrusion-color':'#d6d0c4','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.85}},firstSym);
   }
+  // เงาใต้สะพาน/ทางยกระดับ ให้ดูลอยขึ้นจากพื้น
+  const vsrc=Object.keys(st.sources).find(k=>st.sources[k].type==='vector');
+  const firstBridge=(st.layers.find(l=>/bridge/.test(l.id))||{}).id;
+  if(vsrc&&firstBridge){try{map.addLayer({id:'brShadow',type:'line',source:vsrc,'source-layer':'transportation',minzoom:13,
+    filter:['==',['get','brunnel'],'bridge'],layout:{'line-join':'round','line-cap':'round'},
+    paint:{'line-color':'rgba(15,23,42,.38)','line-blur':['interpolate',['linear'],['zoom'],13,2,18,10],'line-width':['interpolate',['linear'],['zoom'],13,3,18,34],
+      'line-translate':[0,9],'line-translate-anchor':'viewport'}},firstBridge);}catch(e){}}
+  try{map.setLight({anchor:'viewport',color:'#ffffff',intensity:.35,position:[1.3,210,35]});}catch(e){}
   map.addSource('route',{type:'geojson',data:empty()});
   map.addSource('man',{type:'geojson',data:empty()});
   map.addLayer({id:'rCase',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#0b2f6b','line-width':['interpolate',['linear'],['zoom'],12,6,18,26]}},firstSym);
@@ -321,7 +338,7 @@ async function startNav(simulate){
   if(simulate)startSim();else if(me)tick();
 }
 function stopNav(){
-  nav=false;stopSim();
+  nav=false;stopSim();jvHide();JV.step=-1;JV.closed=-1;
   $('banner').classList.add('hide');$('hud').classList.add('hide');$('sheet').classList.remove('hide');
   try{wakeLock&&wakeLock.release();}catch(e){}wakeLock=null;
   map.easeTo({pitch:0,bearing:0,zoom:14,padding:{top:0,bottom:0,left:0,right:0},duration:600});
@@ -394,7 +411,8 @@ function tick(){
       $('bNext').classList.remove('hide');
     }else $('bNext').classList.add('hide');
     voice(k+1,next,after,dMan);
-  }
+    jvUpdate(k+1,next,dMan,s);
+  }else jvHide();
 
   // แถบล่าง
   const sec=rt.duration*(remain/rt.total);
@@ -414,6 +432,34 @@ function tick(){
     map.easeTo({center:pos,bearing:head,pitch,zoom,padding:{top:h*0.42,bottom:0,left:0,right:0},duration:sim?480:950,easing:t=>t});
   }
 }
+/* ภาพ 3D ทางแยกข้างหน้า (โผล่อัตโนมัติเมื่อใกล้ทางแยก) */
+const JV={step:-1,D:null,tries:0,closed:-1};
+function jvHide(){$('jv').classList.add('hide');}
+function jvUpdate(n,next,dMan,s){
+  const t=next.maneuver.type,m=next.maneuver.modifier||'straight';
+  const boring=['arrive','depart','new name'].includes(t)||(t==='continue'&&m==='straight');
+  if(!window.JV3D||!is3D||boring||dMan>450||JV.closed===n){jvHide();return;}
+  if(JV.step!==n){JV.step=n;JV.D=null;JV.tries=0;}
+  if(!JV.D&&JV.tries<20){
+    JV.tries++;
+    try{
+      const src=Object.keys(map.getStyle().sources).find(k=>map.getStyle().sources[k].type==='vector');
+      const roads=map.querySourceFeatures(src,{sourceLayer:'transportation'});
+      const blds=map.querySourceFeatures(src,{sourceLayer:'building'});
+      const loc=next.maneuver.location,head=brg(pointAt(next.startDist-45),loc);
+      const rl=[];for(let d=next.startDist-150;d<=next.startDist+60;d+=4)if(d>=0&&d<=rt.total)rl.push(pointAt(d));
+      const D=JV3D.build(roads,blds,loc,head,rl);
+      if(D.segs.length>=3)JV.D=D;
+    }catch(e){}
+  }
+  if(!JV.D){jvHide();return;}
+  const el=$('jv');el.style.top=($('banner').getBoundingClientRect().bottom+8)+'px';
+  el.classList.remove('hide');
+  $('jvDist').textContent=fmtD(dMan);
+  JV3D.draw($('jvC'),JV.D,{p:JV.D.L(pointAt(s.along)),q:JV.D.L(pointAt(s.along+6))});
+}
+$('jv').onclick=e=>{e.stopPropagation();JV.closed=JV.step;jvHide();};
+
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 /* เสียงเตือนล่วงหน้า */
@@ -448,6 +494,7 @@ $('banner').onclick=()=>{
 /* ========== ปุ่มลอย ========== */
 $('b3d').onclick=()=>{is3D=!is3D;$('b3d').classList.toggle('act',is3D);$('b3d').textContent=is3D?'3D':'2D';
   if(map.getLayer('b3d'))map.setLayoutProperty('b3d','visibility',is3D?'visible':'none');
+  if(!is3D)jvHide();
   if(!nav)map.easeTo({pitch:is3D?55:0,duration:500});else tick();};
 $('bMute').onclick=()=>{muted=!muted;$('bMute').textContent=muted?'🔇':'🔊';if(muted)speechSynthesis.cancel();};
 $('bCenter').onclick=()=>{follow=true;previewUntil=0;$('bCenter').classList.remove('act');
