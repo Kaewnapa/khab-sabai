@@ -160,6 +160,8 @@ const SIDE=m=>m&&m.includes('left')?'ซ้าย':m&&m.includes('right')?'ข�
 function road(s){return s.name||s.ref||'';}
 function instr(s){
   const m=s.maneuver,t=m.type,mod=m.modifier||'straight',r=road(s);let x;
+  const txt=r+' '+(s.destinations||''),cls=(s.intersections||[]).flatMap(i=>i.classes||[]);
+  const toll=cls.includes('toll'),up=/สะพาน|ยกระดับ/.test(txt)?'ขึ้นสะพาน':(/ทางด่วน|ทางพิเศษ|มอเตอร์เวย์/.test(txt)||cls.includes('motorway')||toll)?'ขึ้นทางด่วน':'';
   switch(t){
     case 'depart':x='ออกเดินทาง'+(r?' ไปตาม'+r:'');return x;
     case 'arrive':return 'ถึงจุดหมาย'+(SIDE(mod)?' อยู่ทาง'+SIDE(mod):'');
@@ -168,7 +170,7 @@ function instr(s){
     case 'exit roundabout':case 'exit rotary':x='ออกจากวงเวียน';break;
     case 'fork':x=mod==='straight'?'ทางแยก ตรงไป':'ทางแยก ชิด'+SIDE(mod);break;
     case 'merge':x='รวมเลน'+(SIDE(mod)?' ชิด'+SIDE(mod):'');break;
-    case 'on ramp':x='เข้าทางขึ้น'+(SIDE(mod)?'ด้าน'+SIDE(mod):'');break;
+    case 'on ramp':x=(up||'เข้าทางขึ้น')+(SIDE(mod)?'ด้าน'+SIDE(mod):'')+(toll?' (มีค่าผ่านทาง)':'');break;
     case 'off ramp':x='ออกทางลง'+(SIDE(mod)?'ด้าน'+SIDE(mod):'');break;
     case 'end of road':x='สุดทาง '+(MOD[mod]||'');break;
     case 'continue':x=mod==='straight'?'ตรงไป':MOD[mod]||'ไปต่อ';break;
@@ -186,9 +188,15 @@ function clock(sec){const d=new Date(Date.now()+sec*1000);return d.getHours().to
 
 /* ========== ไอคอนลูกศร ========== */
 const ANG={'straight':0,'slight right':40,'right':90,'sharp right':135,'slight left':-40,'left':-90,'sharp left':-135};
-function arrow(type,mod,exit,col='#fff',dim='rgba(255,255,255,.35)'){
+function turnAng(m){return m&&m.bearing_after!=null&&m.bearing_before!=null?((m.bearing_after-m.bearing_before+540)%360)-180:null;}
+function arrow(type,mod,exit,col='#fff',dim='rgba(255,255,255,.35)',ang=null){
   const svg=b=>`<svg viewBox="0 0 100 100" width="100%" height="100%">${b}</svg>`;
   if(type==='arrive')return svg(`<path d="M50 12c-15 0-26 11-26 25 0 19 26 51 26 51s26-32 26-51c0-14-11-25-26-25z" fill="${col}"/><circle cx="50" cy="37" r="10" fill="#0d47a1"/>`);
+  if(/roundabout|rotary/.test(type)&&!/^exit/.test(type)&&ang!=null){
+    const R=21,cx=50,cy=46,sw=ang+180,te=(ang+360)*RAD,ex=cx+R*Math.sin(te),ey=cy-R*Math.cos(te);
+    const ox=ex+17*Math.sin(te),oy=ey-17*Math.cos(te),hx=ox+11*Math.sin(te),hy=oy-11*Math.cos(te),bx=10*Math.cos(te),by=10*Math.sin(te);
+    return svg(`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${dim}" stroke-width="7"/><path d="M50 96V${cy+R} A${R} ${R} 0 ${sw>180?1:0} 1 ${ex.toFixed(1)} ${ey.toFixed(1)} L${ox.toFixed(1)} ${oy.toFixed(1)}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M${hx.toFixed(1)} ${hy.toFixed(1)}L${(ox+bx).toFixed(1)} ${(oy+by).toFixed(1)}L${(ox-bx).toFixed(1)} ${(oy-by).toFixed(1)}z" fill="${col}"/><text x="${cx}" y="${cy+8}" text-anchor="middle" font-size="22" font-weight="800" fill="${col}" font-family="Sarabun,sans-serif">${exit||''}</text>`);
+  }
   if(/roundabout|rotary/.test(type)&&!/^exit/.test(type)){
     return svg(`<circle cx="50" cy="44" r="22" fill="none" stroke="${col}" stroke-width="9"/><path d="M50 95V66" stroke="${col}" stroke-width="11" stroke-linecap="round"/><text x="50" y="54" text-anchor="middle" font-size="28" font-weight="800" fill="${col}" font-family="Sarabun,sans-serif">${exit||''}</text>`);
   }
@@ -241,7 +249,28 @@ map.on('load',()=>{
   map.addLayer({id:'rCase',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#0b2f6b','line-width':['interpolate',['linear'],['zoom'],12,6,18,26]}},firstSym);
   map.addLayer({id:'rLine',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#2f7bff','line-width':['interpolate',['linear'],['zoom'],12,3.5,18,18]}},firstSym);
   map.addLayer({id:'manPt',type:'circle',source:'man',paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,4,18,12],'circle-color':'#fff','circle-stroke-color':'#0b2f6b','circle-stroke-width':4}});
+  // ลูกศรสีขาววาดทับถนนตรงจุดที่ต้องเลี้ยว
+  map.addSource('turn',{type:'geojson',data:empty()});
+  map.addSource('turnHead',{type:'geojson',data:empty()});
+  map.addLayer({id:'tCase',type:'line',source:'turn',minzoom:14,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#0b2f6b','line-width':['interpolate',['linear'],['zoom'],14,7,19,32]}});
+  map.addLayer({id:'tLine',type:'line',source:'turn',minzoom:14,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],14,4,19,21]}});
+  try{map.addImage('thead',headImg(),{pixelRatio:2});
+  map.addLayer({id:'tHead',type:'symbol',source:'turnHead',minzoom:14,layout:{'icon-image':'thead','icon-anchor':'bottom','icon-rotate':['get','b'],'icon-rotation-alignment':'map','icon-pitch-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-size':['interpolate',['linear'],['zoom'],14,.3,19,1.5]}});}catch(e){}
 });
+function headImg(){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
+  g.beginPath();g.moveTo(48,8);g.lineTo(90,90);g.lineTo(6,90);g.closePath();g.lineJoin='round';g.lineWidth=8;g.strokeStyle='#0b2f6b';g.stroke();g.fillStyle='#fff';g.fill();
+  return g.getImageData(0,0,96,96);}
+const TURN={n:-1};
+function clearTurn(){TURN.n=-1;if(map.getSource('turn')){map.getSource('turn').setData(empty());map.getSource('turnHead').setData(empty());}}
+function setTurn(n,next){
+  if(TURN.n===n||!map.getSource('turn'))return;TURN.n=n;
+  const t=next.maneuver.type;if(t==='arrive'||t==='depart'){clearTurn();TURN.n=n;return;}
+  const sd=next.startDist,pts=[];for(let d=Math.max(0,sd-35);d<=Math.min(rt.total,sd+22);d+=2)pts.push(pointAt(d));
+  if(pts.length<3){clearTurn();return;}
+  const e=pts[pts.length-1],p=pts[pts.length-3];
+  map.getSource('turn').setData(line(pts));
+  map.getSource('turnHead').setData({type:'Feature',properties:{b:brg(p,e)},geometry:{type:'Point',coordinates:e}});
+}
 function empty(){return {type:'FeatureCollection',features:[]};}
 function line(c){return {type:'Feature',geometry:{type:'LineString',coordinates:c}};}
 
@@ -338,7 +367,7 @@ async function startNav(simulate){
   if(simulate)startSim();else if(me)tick();
 }
 function stopNav(){
-  nav=false;stopSim();jvHide();JV.step=-1;JV.closed=-1;
+  nav=false;stopSim();jvHide();clearTurn();JV.step=-1;JV.closed=-1;
   $('banner').classList.add('hide');$('hud').classList.add('hide');$('sheet').classList.remove('hide');
   try{wakeLock&&wakeLock.release();}catch(e){}wakeLock=null;
   map.easeTo({pitch:0,bearing:0,zoom:14,padding:{top:0,bottom:0,left:0,right:0},duration:600});
@@ -398,7 +427,7 @@ function tick(){
   const dMan=next?next.startDist-s.along:remain;
   if(next){
     const m=next.maneuver;
-    $('bIcon').innerHTML=arrow(m.type,m.modifier||'straight',m.exit);
+    $('bIcon').innerHTML=arrow(m.type,m.modifier||'straight',m.exit,undefined,undefined,turnAng(m));
     $('bDist').textContent=fmtD(dMan);
     $('bText').textContent=instr(next);
     map.getSource('man').setData({type:'Feature',geometry:{type:'Point',coordinates:m.location}});
@@ -407,11 +436,12 @@ function tick(){
     else $('lanes').classList.add('hide');
     const after=steps[k+2];
     if(after&&after.startDist-next.startDist<250){
-      $('bNext').innerHTML=`<span>จากนั้น</span><span style="width:26px;height:26px;display:inline-block">${arrow(after.maneuver.type,after.maneuver.modifier||'straight',after.maneuver.exit)}</span><span>${esc(instr(after))}</span>`;
+      $('bNext').innerHTML=`<span>จากนั้น</span><span style="width:26px;height:26px;display:inline-block">${arrow(after.maneuver.type,after.maneuver.modifier||'straight',after.maneuver.exit,undefined,undefined,turnAng(after.maneuver))}</span><span>${esc(instr(after))}</span>`;
       $('bNext').classList.remove('hide');
     }else $('bNext').classList.add('hide');
     voice(k+1,next,after,dMan);
     jvUpdate(k+1,next,dMan,s);
+    setTurn(k+1,next);
   }else jvHide();
 
   // แถบล่าง
@@ -476,7 +506,7 @@ function voice(n,next,after,d){
 
 async function reroute(){
   lastReroute=Date.now();offCount=0;toast('ออกนอกเส้นทาง กำลังหาเส้นทางใหม่…');say('กำลังคำนวณเส้นทางใหม่');
-  try{rt=await getRoute(me,dest);lastIdx=0;spoken={};lastStep=-1;tick();}
+  try{rt=await getRoute(me,dest);lastIdx=0;spoken={};lastStep=-1;clearTurn();tick();}
   catch(e){toast('หาเส้นทางใหม่ไม่ได้ จะลองอีกครั้ง');}
 }
 
