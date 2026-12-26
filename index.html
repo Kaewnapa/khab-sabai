@@ -102,9 +102,9 @@ button{font:inherit;cursor:pointer;border:0}
 
 <div id="sheet">
   <div id="pSearch">
-    <form id="sForm"><input id="q" placeholder="ค้นหาปลายทาง เช่น เซ็นทรัลพระราม 2" autocomplete="off"><button class="btn">ค้นหา</button></form>
+    <form id="sForm"><input id="q" placeholder="ค้นหา หรือวางลิงก์ Google Maps / พิกัด" autocomplete="off"><button type="button" class="btn alt" id="bPaste">วาง</button><button class="btn">ไป</button></form>
     <div id="results"></div>
-    <div id="tip">หรือแตะบนแผนที่เพื่อปักหมุดปลายทาง</div>
+    <div id="tip">วางลิงก์จาก Google Maps / Waze หรือพิกัด เช่น 13.6683, 100.6046 ได้เลย · หรือแตะบนแผนที่เพื่อปักหมุด</div>
   </div>
   <div id="pRoute" class="hide">
     <div id="sum">–</div>
@@ -296,9 +296,63 @@ function onPos(c,heading,speed,acc){
 }
 
 /* ========== ค้นหา ========== */
+/* ========== อ่านพิกัดจากลิงก์ / ข้อความ ========== */
+const LINKRX=/https?:\/\/\S+|-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/;
+function okLL(a,b){a=+a;b=+b;if(Math.abs(a)>90&&Math.abs(b)<=90)[a,b]=[b,a];return Math.abs(a)<=90&&Math.abs(b)<=180&&!(a===0&&b===0)?[b,a]:null;}
+function coordsFrom(raw){
+  if(!raw)return null;let t=raw;try{t=decodeURIComponent(raw.replace(/\+/g,' '));}catch(e){}
+  const P=[/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    /[?&](?:q|ll|query|destination|daddr|to|sll)=(?:loc:)?(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/,
+    /center=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/,
+    /(?:^|[\s(])(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{2,3}\.\d{3,})/,
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/];
+  for(const src of [t,raw])for(const rx of P){const m=src.match(rx);if(m){const c=okLL(m[1],m[2]);if(c)return c;}}
+  return null;
+}
+function geohash(h){const B='0123456789bcdefghjkmnpqrstuvwxyz';let la=[-90,90],lo=[-180,180],ev=true;
+  for(const ch of h){const v=B.indexOf(ch);if(v<0)return null;for(let i=4;i>=0;i--){const bit=(v>>i)&1,r=ev?lo:la,m=(r[0]+r[1])/2;r[bit?0:1]=m;ev=!ev;}}
+  return [(lo[0]+lo[1])/2,(la[0]+la[1])/2];}
+// ลิงก์สั้นของ Google (maps.app.goo.gl) ต้องให้ตัวกลางช่วยเปิด เพราะเบราว์เซอร์เปิดข้ามเว็บตรงๆ ไม่ได้
+const PROXY=[u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://corsproxy.io/?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)];
+async function resolveShort(u){
+  for(const px of PROXY){
+    try{
+      const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),10000);
+      const r=await fetch(px(u),{signal:ctl.signal});clearTimeout(tm);
+      const html=await r.text();
+      let c=coordsFrom(html);
+      if(!c){const m=html.match(/continue=([^"'&\s]+)/);if(m)c=coordsFrom(decodeURIComponent(m[1]));}
+      if(c)return c;
+    }catch(e){}
+  }
+  return null;
+}
+function nameFrom(text){
+  const lines=text.split(/\n/).map(x=>x.replace(LINKRX,'').trim()).filter(x=>x&&!/^https?:/.test(x));
+  return lines[0]||'';
+}
+async function handleLink(text){
+  $('results').innerHTML='<div>กำลังอ่านพิกัดจากลิงก์…</div>';
+  let c=coordsFrom(text);
+  if(!c){const w=text.match(/waze\.com\/ul\/h([0-9a-z]+)/i);if(w)c=geohash(w[1]);}
+  if(!c){const sh=text.match(/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\/\S+/);if(sh)c=await resolveShort(sh[0]);}
+  const nm=nameFrom(text);
+  if(c){$('results').innerHTML='';setDest(c,nm||('พิกัด '+c[1].toFixed(5)+', '+c[0].toFixed(5)));return true;}
+  if(nm){$('q').value=nm;await doSearch(nm);toast('อ่านพิกัดจากลิงก์ไม่ได้ จึงค้นหาจากชื่อสถานที่แทน',3500);return false;}
+  $('results').innerHTML='<div>อ่านพิกัดจากลิงก์นี้ไม่ได้ ลองเปิดลิงก์ใน Google Maps แล้วกดค้างที่หมุดเพื่อคัดลอกพิกัด มาวางแทน</div>';return false;
+}
+$('bPaste').onclick=async()=>{
+  try{const t=(await navigator.clipboard.readText()||'').trim();if(!t){toast('คลิปบอร์ดว่าง');return;}
+    $('q').value=t.replace(/\s+/g,' ');if(LINKRX.test(t))handleLink(t);else doSearch(t);}
+  catch(e){toast('กดค้างในช่องค้นหาแล้วเลือก "วาง" แทนได้ครับ',3000);$('q').focus();}
+};
 $('sForm').onsubmit=async e=>{
-  e.preventDefault();const q=$('q').value.trim();if(!q)return;
-  $('q').blur();$('results').innerHTML='<div>กำลังค้นหา…</div>';
+  e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();
+  if(LINKRX.test(q)){handleLink(q);return;}
+  doSearch(q);
+};
+async function doSearch(q){
+  $('results').innerHTML='<div>กำลังค้นหา…</div>';
   const c=me||[map.getCenter().lng,map.getCenter().lat];
   const vb=[c[0]-1,c[1]+1,c[0]+1,c[1]-1].join(',');
   try{
@@ -530,6 +584,15 @@ $('bMute').onclick=()=>{muted=!muted;$('bMute').textContent=muted?'🔇':'🔊';
 $('bCenter').onclick=()=>{follow=true;previewUntil=0;$('bCenter').classList.remove('act');
   if(nav)tick();else if(me)map.easeTo({center:me,zoom:16,duration:600});};
 
+(function(){
+  const u=new URLSearchParams(location.search);
+  const t=['to','title','text','url'].map(k=>u.get(k)).filter(Boolean).join('\n').trim();
+  if(!t)return;
+  try{history.replaceState(null,'',location.pathname);}catch(e){}
+  let n=0;const go=()=>{if((!map.loaded()||(!hasFix&&n<12))&&n++<20){setTimeout(go,500);return;}
+    $('q').value=t.replace(/\s+/g,' ');if(LINKRX.test(t))handleLink(t);else doSearch(t);};
+  go();
+})();
 document.addEventListener('visibilitychange',async()=>{if(nav&&document.visibilityState==='visible'&&!wakeLock){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}});
 }
 </script>
