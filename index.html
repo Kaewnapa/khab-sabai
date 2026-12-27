@@ -273,7 +273,10 @@ function chime(){try{actx=actx||new (window.AudioContext||window.webkitAudioCont
     g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.16,t+d+.03);g.gain.exponentialRampToValueAtTime(.0005,t+d+.6);o.connect(g);g.connect(actx.destination);o.start(t+d);o.stop(t+d+.65);});
   return 420;}catch(e){return 0;}}
 function say(t,force){
-  if((muted&&!force)||!('speechSynthesis' in window))return;speechSynthesis.cancel();
+  if(muted&&!force)return;
+  // อยู่ในแอพ Android: ใช้เสียงของแอพ (ออกลำโพงรถได้ และไม่พูดซ้อนกับจอรถ)
+  if(window.KhabNative){try{force?KhabNative.speakForce(t):KhabNative.speak(t);}catch(e){}return;}
+  if(!('speechSynthesis' in window))return;speechSynthesis.cancel();
   t=t.replace(/\s+/g,' ').trim();if(VO.end&&!/(ค่ะ|ครับ|คะ|นะ)$/.test(t))t+=' '+VO.end;
   const u=new SpeechSynthesisUtterance(t);u.lang='th-TH';if(thVoice)u.voice=thVoice;u.rate=VO.rate;u.pitch=1;u.volume=1;
   const d=VO.chime?chime():0;clearTimeout(say.h);say.h=setTimeout(()=>speechSynthesis.speak(u),d);
@@ -411,7 +414,7 @@ async function handleLink(text){
   $('results').innerHTML='<div>อ่านพิกัดจากลิงก์นี้ไม่ได้ ลองเปิดลิงก์ใน Google Maps แล้วกดค้างที่หมุดเพื่อคัดลอกพิกัด มาวางแทน</div>';return false;
 }
 $('bPaste').onclick=async()=>{
-  try{const t=(await navigator.clipboard.readText()||'').trim();if(!t){toast('คลิปบอร์ดว่าง');return;}
+  try{const t=((window.KhabNative?KhabNative.readClipboard():await navigator.clipboard.readText())||'').trim();if(!t){toast('คลิปบอร์ดว่าง');return;}
     $('q').value=t.replace(/\s+/g,' ');if(LINKRX.test(t))handleLink(t);else doSearch(t);}
   catch(e){toast('กดค้างในช่องค้นหาแล้วเลือก "วาง" แทนได้ครับ',3000);$('q').focus();}
 };
@@ -459,7 +462,7 @@ function build(route){
   return {coords,cum,steps,total:cum[cum.length-1],duration:route.duration};
 }
 async function setDest(c,label){
-  dest=c;destLabel=label;destM.setLngLat(c).addTo(map);
+  dest=c;destLabel=label;try{window.KhabNative&&KhabNative.setDest(c[1],c[0],label||'');}catch(e){}destM.setLngLat(c).addTo(map);
   const from=me||[map.getCenter().lng,map.getCenter().lat];
   if(!me)toast('ยังไม่มีตำแหน่ง GPS ใช้กลางแผนที่เป็นจุดเริ่มแทน',3000);
   $('pSearch').classList.add('hide');$('pRoute').classList.remove('hide');
@@ -734,10 +737,12 @@ const ICON_SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 function syncMute(){$('bMute').innerHTML=muted?ICON_MUTE:ICON_SPK;}
 syncMute();
 $('bMute').onclick=()=>{pickVoice();$('vOn').checked=!muted;$('vEnd').value=VO.end;$('vRate').value=VO.rate;$('vRateT').textContent=VO.rate.toFixed(2)+'x';$('vChime').checked=VO.chime;$('thm').value=theme;$('vDlg').classList.remove('hide');};
-$('vOn').onchange=()=>{muted=!$('vOn').checked;lsSet('vMute',muted?'1':null);syncMute();if(muted)speechSynthesis.cancel();};
+function syncNative(){try{window.KhabNative&&KhabNative.setVoice(VO.end,VO.rate,muted);}catch(e){}}
+syncNative();
+$('vOn').onchange=()=>{syncNative.d=1;setTimeout(syncNative,0);muted=!$('vOn').checked;lsSet('vMute',muted?'1':null);syncMute();if(muted)speechSynthesis.cancel();};
 $('vSel').onchange=()=>{const v=thVoices[+$('vSel').value];if(v){thVoice=v;VO.voice=v.name;lsSet('vVoice',v.name);say('สวัสดี เสียงนี้เป็นอย่างไรบ้าง',true);}};
-$('vEnd').onchange=()=>{VO.end=$('vEnd').value;lsSet('vEnd',VO.end);};
-$('vRate').oninput=()=>{VO.rate=+$('vRate').value;$('vRateT').textContent=VO.rate.toFixed(2)+'x';lsSet('vRate',String(VO.rate));};
+$('vEnd').onchange=()=>{VO.end=$('vEnd').value;lsSet('vEnd',VO.end);syncNative();};
+$('vRate').oninput=()=>{VO.rate=+$('vRate').value;$('vRateT').textContent=VO.rate.toFixed(2)+'x';lsSet('vRate',String(VO.rate));syncNative();};
 $('vChime').onchange=()=>{VO.chime=$('vChime').checked;lsSet('vChime',VO.chime?'1':'0');};
 $('thm').onchange=()=>{theme=$('thm').value;lsSet('thm',theme);map._fellBack=0;map.setStyle(STYLES[theme]);};
 $('vTest').onclick=()=>say('อีก 300 เมตร เลี้ยวซ้าย เข้าสู่ถนนสุขุมวิท',true);
