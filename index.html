@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d47a1">
+<meta name="theme-color" content="#070b14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ขับสบาย</title>
@@ -12,77 +12,91 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap">
 <style>
-:root{--blue:#0d47a1;--blue2:#1565c0;--ink:#0f172a;--mute:#64748b;--ok:#16a34a;--warn:#f59e0b}
+:root{--bg:#070b14;--glass:rgba(13,20,36,.74);--glass2:rgba(22,32,54,.82);--line:rgba(148,163,184,.18);--ink:#eef2f8;--mute:#93a1b8;--cy:#22d3ee;--cy2:#0ea5e9;--gold:#f3cf7a;--ok:#10b981;--red:#f43f5e;--blue:#0d47a1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;font-family:Sarabun,system-ui,sans-serif;color:var(--ink);background:#e5e7eb}
+html,body{margin:0;height:100%;overflow:hidden;font-family:Kanit,system-ui,sans-serif;font-weight:400;color:var(--ink);background:var(--bg)}
 #map{position:fixed;inset:0}
-button{font:inherit;cursor:pointer;border:0}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
 .hide{display:none!important}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);border:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ป้ายบอกทางด้านบน */
-#banner{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));background:var(--blue);color:#fff;border-radius:18px;box-shadow:0 6px 20px rgba(0,0,0,.35);overflow:hidden;z-index:5}
-#bTop{display:flex;gap:12px;align-items:center;padding:12px 14px}
-#bIcon{width:78px;height:78px;flex:none}
-#bDist{font-size:34px;font-weight:800;line-height:1}
-#bText{font-size:20px;font-weight:600;line-height:1.25;margin-top:4px}
-#bHint{font-size:12px;opacity:.75;margin-top:2px}
-#lanes{display:flex;justify-content:center;gap:4px;background:#0a3880;padding:6px 8px}
-.lane{width:40px;height:44px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
-.lane.on{background:#fff}
+#banner{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));color:#fff;border-radius:24px;box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden;z-index:5;background:linear-gradient(160deg,rgba(17,27,48,.88),rgba(8,13,26,.9));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(34,211,238,.22)}
+#bTop{display:flex;gap:14px;align-items:center;padding:14px 16px}
+#bIcon{width:80px;height:80px;flex:none;border-radius:22px;padding:9px;background:linear-gradient(145deg,#22d3ee,#2563eb);box-shadow:0 0 28px rgba(34,211,238,.45),inset 0 1px 0 rgba(255,255,255,.35)}
+#bDist{font-size:38px;font-weight:600;line-height:1;letter-spacing:-.5px;color:#fff}
+#bText{font-size:19px;font-weight:400;line-height:1.3;margin-top:5px;color:#dbe4f3}
+#bHint{font-size:12px;color:var(--mute);margin-top:3px}
+#lanes{display:flex;justify-content:center;gap:5px;background:rgba(0,0,0,.28);padding:7px 8px;border-top:1px solid var(--line)}
+.lane{width:40px;height:44px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.lane.on{background:linear-gradient(#5eead4,#22d3ee);box-shadow:0 0 14px rgba(34,211,238,.55);border-color:transparent}
 .lane svg{width:34px;height:34px}
-#bNext{display:flex;align-items:center;gap:8px;background:#08306b;padding:6px 14px;font-size:15px}
+#bNext{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);padding:7px 16px;font-size:15px;color:#cbd5e1;border-top:1px solid var(--line)}
 #bNext svg{width:26px;height:26px}
 
 /* ปุ่มลอย */
-#fabs{position:fixed;right:10px;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;z-index:4}
-.fab{width:52px;height:52px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25);font-weight:800;font-size:15px;color:var(--blue)}
-.fab.act{background:var(--blue);color:#fff}
+#fabs{position:fixed;right:12px;bottom:calc(158px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;z-index:4}
+.fab{width:54px;height:54px;border-radius:18px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 10px 24px rgba(0,0,0,.4);font-weight:500;font-size:15px;color:#e2e8f0;display:grid;place-items:center;transition:all .2s}
+.fab svg{width:24px;height:24px}
+.fab.act{background:linear-gradient(145deg,rgba(34,211,238,.95),rgba(37,99,235,.95));color:#fff;border-color:transparent;box-shadow:0 0 22px rgba(34,211,238,.5)}
 
 /* แผงด้านล่าง */
-#sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.2);padding:12px 14px calc(14px + env(safe-area-inset-bottom));z-index:5;max-height:60vh;overflow:auto}
+#sheet,#hud{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));border-radius:26px;box-shadow:0 18px 44px rgba(0,0,0,.5);z-index:5;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);border:1px solid var(--line)}
+#sheet{padding:14px;max-height:60vh;overflow:auto}
 #sForm{display:flex;gap:8px}
-#q{flex:1;font:inherit;font-size:17px;padding:12px 14px;border:2px solid #cbd5e1;border-radius:12px;min-width:0}
-#q:focus{outline:none;border-color:var(--blue2)}
-.btn{background:var(--blue);color:#fff;border-radius:12px;padding:12px 16px;font-size:17px;font-weight:600}
-.btn.alt{background:#e2e8f0;color:var(--ink)}
-.btn.go{background:var(--ok)}
-.btn.red{background:#dc2626}
-#results div{padding:12px 4px;border-bottom:1px solid #e2e8f0;font-size:16px}
+#q{flex:1;font:inherit;font-size:17px;padding:13px 16px;border:1px solid var(--line);border-radius:16px;min-width:0;background:rgba(255,255,255,.06);color:var(--ink)}
+#q::placeholder{color:#7d8aa3}
+#q:focus{outline:none;border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.18)}
+.btn{background:linear-gradient(145deg,#22d3ee,#2563eb);color:#fff;border-radius:16px;padding:13px 18px;font-size:17px;font-weight:500;box-shadow:0 6px 18px rgba(37,99,235,.35)}
+.btn.alt{background:rgba(255,255,255,.08);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.btn.go{background:linear-gradient(145deg,#34d399,#059669);box-shadow:0 6px 18px rgba(16,185,129,.35)}
+.btn.red{background:linear-gradient(145deg,#fb7185,#e11d48);box-shadow:0 6px 18px rgba(225,29,72,.35)}
+#results div{padding:12px 6px;border-bottom:1px solid var(--line);font-size:16px}
+#results b{font-weight:500}
 #results small{display:block;color:var(--mute);font-size:13px}
-#tip{color:var(--mute);font-size:14px;margin:8px 2px 0}
-#sum{font-size:22px;font-weight:800;margin:4px 0 2px}
-#sumSub{color:var(--mute);font-size:15px;margin-bottom:10px}
+#tip{color:var(--mute);font-size:13.5px;margin:9px 4px 0;line-height:1.45}
+#sum{font-size:26px;font-weight:600;margin:2px 0 2px;color:#fff}
+#sumSub{color:var(--mute);font-size:15px;margin-bottom:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row .btn{flex:1}
 
 /* แถบล่างตอนนำทาง */
-#hud{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.2);padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;z-index:5}
-#hud .big{font-size:22px;font-weight:800}
+#hud{padding:12px 14px;display:flex;align-items:center;gap:14px}
+#hud .big{font-size:24px;font-weight:600;color:#fff}
 #hud .sub{color:var(--mute);font-size:14px}
-#spd{width:58px;height:58px;border-radius:50%;border:4px solid var(--blue);display:grid;place-items:center;text-align:center;line-height:1;font-weight:800;font-size:20px;flex:none}
-#spd small{display:block;font-size:10px;font-weight:600;color:var(--mute)}
+#spd{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;text-align:center;line-height:1;font-weight:600;font-size:22px;flex:none;color:#fff;background:radial-gradient(circle at 50% 50%,#0b1222 58%,transparent 60%),conic-gradient(var(--cy) var(--sp,0%),rgba(255,255,255,.1) 0);box-shadow:0 0 18px rgba(34,211,238,.25)}
+#spd small{display:block;font-size:9.5px;font-weight:400;color:var(--mute);margin-top:2px}
 #hud .grow{flex:1}
 
-#toast{position:fixed;left:50%;top:45%;transform:translateX(-50%);background:rgba(15,23,42,.9);color:#fff;padding:10px 16px;border-radius:12px;font-size:16px;z-index:9;max-width:85vw;text-align:center}
+#toast{position:fixed;left:50%;top:45%;transform:translateX(-50%);background:rgba(10,16,30,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(34,211,238,.25);color:#fff;padding:11px 18px;border-radius:16px;font-size:16px;z-index:9;max-width:85vw;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.45)}
 
 /* ภาพ 3D ทางแยกข้างหน้า */
-#jv{position:fixed;left:8px;right:8px;top:170px;height:min(36vh,290px);border-radius:16px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:4;background:#dfe5d6;border:3px solid #fff}
+#jv{position:fixed;left:10px;right:10px;top:170px;height:min(36vh,290px);border-radius:22px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.5);z-index:4;background:#0b1222;border:1px solid rgba(34,211,238,.35)}
 #jvC{width:100%;height:100%;display:block}
-#jvDist{position:absolute;left:10px;top:8px;background:rgba(13,71,161,.92);color:#fff;font-weight:800;font-size:22px;padding:2px 10px;border-radius:10px}
-#jvTag{position:absolute;right:8px;bottom:6px;font-size:12px;color:#334155;background:rgba(255,255,255,.75);padding:1px 8px;border-radius:8px}
+#jvDist{position:absolute;left:10px;top:8px;background:linear-gradient(145deg,#22d3ee,#2563eb);color:#fff;font-weight:600;font-size:22px;padding:2px 12px;border-radius:12px}
+#jvTag{position:absolute;right:8px;bottom:6px;font-size:12px;color:#e2e8f0;background:rgba(10,16,30,.6);padding:2px 9px;border-radius:9px}
 
-#offer{position:fixed;left:8px;right:8px;bottom:calc(92px + env(safe-area-inset-bottom));background:#14532d;color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:6;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:16px;font-weight:600}
+#offer{position:fixed;left:10px;right:10px;bottom:calc(100px + env(safe-area-inset-bottom));background:linear-gradient(145deg,rgba(6,78,59,.92),rgba(4,47,46,.92));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(52,211,153,.35);color:#fff;border-radius:18px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:6;box-shadow:0 12px 30px rgba(0,0,0,.45);font-size:16px;font-weight:500}
 #offer span{flex:1}#offer .btn{padding:10px 12px;font-size:15px}
-#tkDlg{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:30;display:grid;place-items:center;padding:16px}
-#tkDlg .box{background:#fff;border-radius:18px;padding:18px;max-width:440px;width:100%;font-size:15px;line-height:1.5}
-#tkDlg ol{padding-left:20px;margin:6px 0 10px}#tkDlg a{color:#1565c0;font-weight:600}
-#tkIn{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:2px solid #cbd5e1;border-radius:12px}
-#tkDlg small{display:block;color:#64748b;margin-top:10px}
+.dlg{position:fixed;inset:0;background:rgba(2,6,15,.6);z-index:30;display:grid;place-items:center;padding:16px}
+.dlg .box{background:linear-gradient(160deg,#121b2f,#0a1020);border:1px solid var(--line);border-radius:24px;padding:20px;max-width:440px;width:100%;font-size:15px;line-height:1.55;color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.6);max-height:88vh;overflow:auto}
+.dlg ol{padding-left:20px;margin:6px 0 10px}.dlg a{color:var(--cy);font-weight:500}
+.dlg input:not([type]),.dlg select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.06);color:var(--ink)}
+.dlg select option{background:#0f172a}
+.dlg label{display:block;margin:12px 0 5px;color:var(--mute);font-size:14px}
+.dlg small{display:block;color:var(--mute);margin-top:10px}
+.dlg input[type=range]{width:100%;accent-color:var(--cy)}
+.chk{display:flex!important;align-items:center;gap:10px;color:var(--ink)!important;font-size:15px!important}
+.chk input{width:22px;height:22px;accent-color:var(--cy)}
 /* หมุดตำแหน่งรถ */
-.puck{width:46px;height:46px}
+.puck{width:56px;height:56px;filter:drop-shadow(0 0 10px rgba(34,211,238,.7))}
+.puck .ring{transform-origin:28px 28px;animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{0%{opacity:.7;transform:scale(.55)}100%{opacity:0;transform:scale(1.15)}}
 .maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{bottom:calc(120px + env(safe-area-inset-bottom))}
+.maplibregl-ctrl-attrib{background:rgba(10,16,30,.55)!important;color:#94a3b8!important}.maplibregl-ctrl-attrib a{color:#cbd5e1!important}
 </style>
 </head>
 <body>
@@ -104,8 +118,8 @@ button{font:inherit;cursor:pointer;border:0}
 <div id="fabs">
   <button class="fab act" id="b3d">3D</button>
   <button class="fab" id="bTraffic" title="การจราจร">จร</button>
-  <button class="fab" id="bMute" title="เสียง">🔊</button>
-  <button class="fab" id="bCenter" title="กลับมาที่รถ">◎</button>
+  <button class="fab" id="bMute" title="ตั้งค่าเสียงและหน้าจอ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  <button class="fab" id="bCenter" title="กลับมาที่รถ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
 </div>
 
 <div id="sheet">
@@ -137,8 +151,19 @@ button{font:inherit;cursor:pointer;border:0}
 <div id="jv" class="hide"><canvas id="jvC"></canvas><div id="jvDist">–</div><div id="jvTag">ภาพ 3D ทางแยก · แตะเพื่อซ่อน</div></div>
 
 <div id="toast" class="hide"></div>
+<div id="vDlg" class="dlg hide"><div class="box">
+  <b style="font-size:20px;font-weight:500">เสียงและหน้าจอ</b>
+  <label class="chk"><input type="checkbox" id="vOn"> เปิดเสียงนำทาง</label>
+  <label for="vSel">เสียงผู้พูด</label><select id="vSel"></select>
+  <label for="vEnd">คำลงท้าย</label><select id="vEnd"><option value="ค่ะ">ค่ะ</option><option value="ครับ">ครับ</option><option value="">ไม่ใส่</option></select>
+  <label for="vRate">ความเร็วการพูด <span id="vRateT"></span></label><input type="range" id="vRate" min="0.75" max="1.15" step="0.05">
+  <label class="chk"><input type="checkbox" id="vChime"> เสียงกระดิ่งเบาๆ ก่อนพูด</label>
+  <label for="thm">ธีมแผนที่</label><select id="thm"><option value="dark">กลางคืน (มืด หรู)</option><option value="light">กลางวัน (สว่าง)</option></select>
+  <div class="row" style="margin-top:14px"><button class="btn" id="vTest">ทดลองฟังเสียง</button><button class="btn alt" id="vClose">ปิด</button></div>
+  <small>อยากได้เสียงนุ่มขึ้น: ตั้งค่ามือถือ → การช่วยเหลือพิเศษ → เอาต์พุตการอ่านออกเสียง (Text-to-speech) → เลือก "Google" → ติดตั้งข้อมูลเสียงภาษาไทย แล้วกลับมาเลือกเสียงที่นี่</small>
+</div></div>
 <div id="offer" class="hide"><span id="offerT">–</span><button class="btn alt" id="offerUndo">ใช้เส้นเดิม</button></div>
-<div id="tkDlg" class="hide"><div class="box">
+<div id="tkDlg" class="dlg hide"><div class="box">
   <b style="font-size:19px">เปิดดูการจราจร</b>
   <p>ใช้ข้อมูลรถติดสดจาก TomTom ฟรีวันละ 50,000 ครั้ง ไม่ต้องใช้บัตร แค่สมัครเอาคีย์ครั้งเดียว:</p>
   <ol><li>เปิด <a href="https://developer.tomtom.com/" target="_blank" rel="noopener">developer.tomtom.com</a> แล้วสมัคร/เข้าสู่ระบบ</li><li>ไปที่ Dashboard → Keys คัดลอกคีย์ (ตัวอักษรยาวๆ)</li><li>วางคีย์ด้านล่าง แล้วกดบันทึก</li></ol>
@@ -153,7 +178,10 @@ button{font:inherit;cursor:pointer;border:0}
 <script>
 {
 /* ========== ค่าตั้งต้น ========== */
-const STYLE='https://tiles.openfreemap.org/styles/liberty';          // แผนที่ฟรี ไม่ต้องใช้คีย์
+const STYLES={dark:'https://tiles.openfreemap.org/styles/dark',light:'https://tiles.openfreemap.org/styles/liberty'}; // แผนที่ฟรี ไม่ต้องใช้คีย์
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
+let theme=lsGet('thm')||'dark';
 const OSRM='https://router.project-osrm.org/route/v1/driving/';      // คำนวณเส้นทางฟรี
 const NOMI='https://nominatim.openstreetmap.org/search';             // ค้นหาสถานที่ฟรี
 const $=id=>document.getElementById(id);
@@ -212,10 +240,10 @@ function arrow(type,mod,exit,col='#fff',dim='rgba(255,255,255,.35)',ang=null){
   if(/roundabout|rotary/.test(type)&&!/^exit/.test(type)&&ang!=null){
     const R=21,cx=50,cy=46,sw=ang+180,te=(ang+360)*RAD,ex=cx+R*Math.sin(te),ey=cy-R*Math.cos(te);
     const ox=ex+17*Math.sin(te),oy=ey-17*Math.cos(te),hx=ox+11*Math.sin(te),hy=oy-11*Math.cos(te),bx=10*Math.cos(te),by=10*Math.sin(te);
-    return svg(`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${dim}" stroke-width="7"/><path d="M50 96V${cy+R} A${R} ${R} 0 ${sw>180?1:0} 1 ${ex.toFixed(1)} ${ey.toFixed(1)} L${ox.toFixed(1)} ${oy.toFixed(1)}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M${hx.toFixed(1)} ${hy.toFixed(1)}L${(ox+bx).toFixed(1)} ${(oy+by).toFixed(1)}L${(ox-bx).toFixed(1)} ${(oy-by).toFixed(1)}z" fill="${col}"/><text x="${cx}" y="${cy+8}" text-anchor="middle" font-size="22" font-weight="800" fill="${col}" font-family="Sarabun,sans-serif">${exit||''}</text>`);
+    return svg(`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${dim}" stroke-width="7"/><path d="M50 96V${cy+R} A${R} ${R} 0 ${sw>180?1:0} 1 ${ex.toFixed(1)} ${ey.toFixed(1)} L${ox.toFixed(1)} ${oy.toFixed(1)}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M${hx.toFixed(1)} ${hy.toFixed(1)}L${(ox+bx).toFixed(1)} ${(oy+by).toFixed(1)}L${(ox-bx).toFixed(1)} ${(oy-by).toFixed(1)}z" fill="${col}"/><text x="${cx}" y="${cy+8}" text-anchor="middle" font-size="22" font-weight="800" fill="${col}" font-family="Kanit,sans-serif">${exit||''}</text>`);
   }
   if(/roundabout|rotary/.test(type)&&!/^exit/.test(type)){
-    return svg(`<circle cx="50" cy="44" r="22" fill="none" stroke="${col}" stroke-width="9"/><path d="M50 95V66" stroke="${col}" stroke-width="11" stroke-linecap="round"/><text x="50" y="54" text-anchor="middle" font-size="28" font-weight="800" fill="${col}" font-family="Sarabun,sans-serif">${exit||''}</text>`);
+    return svg(`<circle cx="50" cy="44" r="22" fill="none" stroke="${col}" stroke-width="9"/><path d="M50 95V66" stroke="${col}" stroke-width="11" stroke-linecap="round"/><text x="50" y="54" text-anchor="middle" font-size="28" font-weight="800" fill="${col}" font-family="Kanit,sans-serif">${exit||''}</text>`);
   }
   if(mod==='uturn')return svg(`<path d="M34 92V44a16 16 0 0 1 32 0v14" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round"/><path d="M66 76L53 58h26z" fill="${col}"/>`);
   const a=(ANG[mod]??0)*RAD,ex=50+30*Math.sin(a),ey=48-30*Math.cos(a);
@@ -223,56 +251,80 @@ function arrow(type,mod,exit,col='#fff',dim='rgba(255,255,255,.35)',ang=null){
   return svg(`<path d="M50 94V48L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M${tx.toFixed(1)} ${ty.toFixed(1)}L${(ex+bx).toFixed(1)} ${(ey+by).toFixed(1)}L${(ex-bx).toFixed(1)} ${(ey-by).toFixed(1)}z" fill="${col}"/>`);
 }
 function laneHTML(lanes){
-  return lanes.map(l=>{const ind=(l.indications&&l.indications.length?l.indications:['straight']);const c=l.valid?'#0d47a1':'rgba(255,255,255,.55)';
+  return lanes.map(l=>{const ind=(l.indications&&l.indications.length?l.indications:['straight']);const c=l.valid?'#062a33':'rgba(255,255,255,.5)';
     const ic=ind.map(i=>i==='none'?'straight':i);
     return `<div class="lane${l.valid?' on':''}">${arrow('turn',ic[0],0,c)}</div>`;}).join('');
 }
 
 /* ========== เสียงพูด ========== */
-let thVoice=null;
-function pickVoice(){const v=speechSynthesis.getVoices();thVoice=v.find(x=>/th/i.test(x.lang))||null;}
+let thVoice=null,thVoices=[],actx=null;
+const VO={voice:lsGet('vVoice')||'',end:lsGet('vEnd')??'ค่ะ',rate:+(lsGet('vRate')||0.95),chime:lsGet('vChime')!=='0'};
+muted=lsGet('vMute')==='1';
+function pickVoice(){
+  thVoices=speechSynthesis.getVoices().filter(x=>/^th/i.test(x.lang));
+  thVoice=thVoices.find(x=>x.name===VO.voice)||thVoices.find(x=>/natural|neural|premium|enhanced/i.test(x.name))||thVoices.find(x=>/google/i.test(x.name))||thVoices[0]||null;
+  const sel=$('vSel');if(sel){sel.innerHTML=thVoices.length?thVoices.map((v,i)=>'<option value="'+i+'">'+esc(v.name)+'</option>').join(''):'<option>เสียงภาษาไทยของเครื่อง</option>';
+    const i=thVoices.indexOf(thVoice);if(i>=0)sel.value=String(i);}
+}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
-function say(t){if(muted||!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='th-TH';if(thVoice)u.voice=thVoice;u.rate=1.05;speechSynthesis.speak(u);}
+// กระดิ่งสองโน้ตเบาๆ ก่อนพูด
+function chime(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t=actx.currentTime;
+  [[784,0],[1175,0.13]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;
+    g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.16,t+d+.03);g.gain.exponentialRampToValueAtTime(.0005,t+d+.6);o.connect(g);g.connect(actx.destination);o.start(t+d);o.stop(t+d+.65);});
+  return 420;}catch(e){return 0;}}
+function say(t,force){
+  if((muted&&!force)||!('speechSynthesis' in window))return;speechSynthesis.cancel();
+  t=t.replace(/\s+/g,' ').trim();if(VO.end&&!/(ค่ะ|ครับ|คะ|นะ)$/.test(t))t+=' '+VO.end;
+  const u=new SpeechSynthesisUtterance(t);u.lang='th-TH';if(thVoice)u.voice=thVoice;u.rate=VO.rate;u.pitch=1;u.volume=1;
+  const d=VO.chime?chime():0;clearTimeout(say.h);say.h=setTimeout(()=>speechSynthesis.speak(u),d);
+}
 
 function toast(t,ms=2500){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.add('hide'),ms);}
 
 /* ========== แผนที่ ========== */
-const map=new maplibregl.Map({container:'map',style:STYLE,center:[100.5018,13.7563],zoom:12,pitch:0,maxPitch:75,attributionControl:{compact:true}});
+const map=new maplibregl.Map({container:'map',style:STYLES[theme]||STYLES.dark,center:[100.5018,13.7563],zoom:12,pitch:0,maxPitch:75,attributionControl:{compact:true}});
 const puckEl=document.createElement('div');puckEl.className='puck';
-puckEl.innerHTML='<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="rgba(21,101,192,.18)"/><path d="M23 5L37 37 23 30 9 37z" fill="#1565c0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+puckEl.innerHTML='<svg viewBox="0 0 56 56"><defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><circle class="ring" cx="28" cy="28" r="26" fill="rgba(34,211,238,.35)"/><circle cx="28" cy="28" r="17" fill="rgba(8,15,30,.75)" stroke="rgba(34,211,238,.6)" stroke-width="1.5"/><path d="M28 13L38 39 28 33 18 39z" fill="url(#pg)" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>';
 const puck=new maplibregl.Marker({element:puckEl,rotationAlignment:'map',pitchAlignment:'map'});
-const destEl=document.createElement('div');destEl.innerHTML='<svg width="36" height="46" viewBox="0 0 36 46"><path d="M18 1C8.6 1 1 8.4 1 17.6 1 30 18 45 18 45s17-15 17-27.4C35 8.4 27.4 1 18 1z" fill="#dc2626" stroke="#fff" stroke-width="2"/><circle cx="18" cy="17" r="6" fill="#fff"/></svg>';
+const destEl=document.createElement('div');destEl.innerHTML='<svg width="36" height="46" viewBox="0 0 36 46"><path d="M18 1C8.6 1 1 8.4 1 17.6 1 30 18 45 18 45s17-15 17-27.4C35 8.4 27.4 1 18 1z" fill="#f3cf7a" stroke="#fff7e0" stroke-width="2"/><circle cx="18" cy="17" r="6" fill="#0b1222"/></svg>';destEl.style.filter='drop-shadow(0 0 8px rgba(243,207,122,.7))';
 const destM=new maplibregl.Marker({element:destEl,anchor:'bottom'});
 
-map.on('load',()=>{
-  const st=map.getStyle();
+map.on('error',e=>{if(!map.isStyleLoaded()&&theme==='dark'&&!map._fellBack){map._fellBack=1;theme='light';map.setStyle(STYLES.light);}});
+map.on('style.load',()=>{
+  const st=map.getStyle(),dk=theme==='dark';
   const firstSym=(st.layers.find(l=>l.type==='symbol')||{}).id;
   // ตึก 3D (ถ้าสไตล์ยังไม่มี)
   if(!st.layers.some(l=>l.type==='fill-extrusion')){
     const src=Object.keys(st.sources).find(k=>st.sources[k].type==='vector');
     if(src)map.addLayer({id:'b3d',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:14,
-      paint:{'fill-extrusion-color':'#d6d0c4','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.85}},firstSym);
+      paint:{'fill-extrusion-color':dk?['interpolate',['linear'],['coalesce',['get','render_height'],8],0,'#1a2335',60,'#3a4a68']:'#d6d0c4','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.85}},firstSym);
   }
   // เงาใต้สะพาน/ทางยกระดับ ให้ดูลอยขึ้นจากพื้น
   const vsrc=Object.keys(st.sources).find(k=>st.sources[k].type==='vector');
   const firstBridge=(st.layers.find(l=>/bridge/.test(l.id))||{}).id;
   if(vsrc&&firstBridge){try{map.addLayer({id:'brShadow',type:'line',source:vsrc,'source-layer':'transportation',minzoom:13,
     filter:['==',['get','brunnel'],'bridge'],layout:{'line-join':'round','line-cap':'round'},
-    paint:{'line-color':'rgba(15,23,42,.38)','line-blur':['interpolate',['linear'],['zoom'],13,2,18,10],'line-width':['interpolate',['linear'],['zoom'],13,3,18,34],
+    paint:{'line-color':dk?'rgba(0,0,0,.6)':'rgba(15,23,42,.38)','line-blur':['interpolate',['linear'],['zoom'],13,2,18,10],'line-width':['interpolate',['linear'],['zoom'],13,3,18,34],
       'line-translate':[0,9],'line-translate-anchor':'viewport'}},firstBridge);}catch(e){}}
   try{map.setLight({anchor:'viewport',color:'#ffffff',intensity:.35,position:[1.3,210,35]});}catch(e){}
   map.addSource('route',{type:'geojson',data:empty()});
   map.addSource('man',{type:'geojson',data:empty()});
-  map.addLayer({id:'rCase',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#0b2f6b','line-width':['interpolate',['linear'],['zoom'],12,6,18,26]}},firstSym);
-  map.addLayer({id:'rLine',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#2f7bff','line-width':['interpolate',['linear'],['zoom'],12,3.5,18,18]}},firstSym);
-  map.addLayer({id:'manPt',type:'circle',source:'man',paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,4,18,12],'circle-color':'#fff','circle-stroke-color':'#0b2f6b','circle-stroke-width':4}});
+  map.addLayer({id:'rGlow',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#22d3ee','line-opacity':dk?.45:.3,'line-blur':['interpolate',['linear'],['zoom'],12,4,18,16],'line-width':['interpolate',['linear'],['zoom'],12,12,18,48]}},firstSym);
+  map.addLayer({id:'rCase',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':dk?'#0e7490':'#0b2f6b','line-width':['interpolate',['linear'],['zoom'],12,6,18,26]}},firstSym);
+  map.addLayer({id:'rLine',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':dk?'#5eead4':'#2f7bff','line-width':['interpolate',['linear'],['zoom'],12,3.5,18,18]}},firstSym);
+  map.addLayer({id:'manPt',type:'circle',source:'man',paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,4,18,12],'circle-color':'#fff','circle-stroke-color':dk?'#0891b2':'#0b2f6b','circle-stroke-width':4}});
   // ลูกศรสีขาววาดทับถนนตรงจุดที่ต้องเลี้ยว
   map.addSource('turn',{type:'geojson',data:empty()});
   map.addSource('turnHead',{type:'geojson',data:empty()});
   map.addLayer({id:'tCase',type:'line',source:'turn',minzoom:14,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#0b2f6b','line-width':['interpolate',['linear'],['zoom'],14,7,19,32]}});
   map.addLayer({id:'tLine',type:'line',source:'turn',minzoom:14,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],14,4,19,21]}});
-  try{map.addImage('thead',headImg(),{pixelRatio:2});
+  try{if(!map.hasImage('thead'))map.addImage('thead',headImg(),{pixelRatio:2});
   map.addLayer({id:'tHead',type:'symbol',source:'turnHead',minzoom:14,layout:{'icon-image':'thead','icon-anchor':'bottom','icon-rotate':['get','b'],'icon-rotation-alignment':'map','icon-pitch-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-size':['interpolate',['linear'],['zoom'],14,.3,19,1.5]}});}catch(e){}
+  // เปลี่ยนธีมแล้วใส่เส้นทาง/จราจรกลับเหมือนเดิม
+  if(typeof rt!=='undefined'&&rt)map.getSource('route').setData(line(rt.coords));
+  try{TURN.n=-1;}catch(e){}
+  try{if(trafficOn){trafficOn=false;trafficAdd(true);}}catch(e){}
+  try{if(nav)tick();}catch(e){}
 });
 function headImg(){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
   g.beginPath();g.moveTo(48,8);g.lineTo(90,90);g.lineTo(6,90);g.closePath();g.lineJoin='round';g.lineWidth=8;g.strokeStyle='#0b2f6b';g.stroke();g.fillStyle='#fff';g.fill();
@@ -524,7 +576,7 @@ function tick(){
   $('hEta').textContent='ถึง '+clock(sec);
   $('hRem').textContent=fmtD(remain)+' · '+fmtT(sec)+tx;
   trafficWatch(s,dMan);
-  $('spd').innerHTML=Math.round(meSpeed*3.6)+'<small>กม./ชม.</small>';
+  $('spd').innerHTML=Math.round(meSpeed*3.6)+'<small>กม./ชม.</small>';$('spd').style.setProperty('--sp',Math.min(100,meSpeed*3.6/1.2)+'%');
 
   // ตำแหน่งรถบนเส้น + กล้อง
   const onRoute=s.d<30;const pos=onRoute?s.pt:me;
@@ -656,12 +708,12 @@ function trafficWatch(s,dMan){
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 let trafficOn=false,trafficTimer=null,trafficErr=0;
 function trafficURL(key){return 'https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?thickness=10&tileSize=256&key='+encodeURIComponent(key)+'&t='+Math.floor(Date.now()/120000);}
-function trafficAdd(){
+function trafficAdd(q){
   const key=LS.get('ttKey');if(!key){$('tkDlg').classList.remove('hide');return;}
   if(!map.getSource('traffic'))map.addSource('traffic',{type:'raster',tiles:[trafficURL(key)],tileSize:256,maxzoom:16,attribution:'Traffic © TomTom'});
-  if(!map.getLayer('traffic'))map.addLayer({id:'traffic',type:'raster',source:'traffic',paint:{'raster-opacity':.9,'raster-fade-duration':0}},map.getLayer('rCase')?'rCase':undefined);
+  if(!map.getLayer('traffic'))map.addLayer({id:'traffic',type:'raster',source:'traffic',paint:{'raster-opacity':.9,'raster-fade-duration':0}},map.getLayer('rGlow')?'rGlow':(map.getLayer('rCase')?'rCase':undefined));
   trafficOn=true;trafficErr=0;$('bTraffic').classList.add('act');
-  toast('การจราจร: เขียว = คล่อง · ส้ม = ช้า · แดง = ติด',3500);
+  if(!q)toast('การจราจร: เขียว = คล่อง · ส้ม = ช้า · แดง = ติด',3500);
   clearInterval(trafficTimer);
   trafficTimer=setInterval(()=>{const src=map.getSource('traffic');if(src&&src.setTiles)src.setTiles([trafficURL(LS.get('ttKey')||'')]);},120000);
   LS.set('ttOn','1');
@@ -671,14 +723,25 @@ function trafficRemove(){
   trafficOn=false;clearInterval(trafficTimer);$('bTraffic').classList.remove('act');LS.set('ttOn',null);
 }
 map.on('error',e=>{if(trafficOn&&e&&e.sourceId==='traffic'&&++trafficErr===3)toast('โหลดข้อมูลจราจรไม่ได้ ตรวจคีย์อีกครั้ง (กดค้างปุ่ม "จร")',4500);});
-map.on('load',()=>{if(LS.get('ttOn')&&LS.get('ttKey'))trafficAdd();});
+map.on('load',()=>{if(LS.get('ttOn')&&LS.get('ttKey'))trafficAdd(true);});
 $('bTraffic').onclick=()=>{trafficOn?trafficRemove():trafficAdd();};
 $('bTraffic').oncontextmenu=e=>{e.preventDefault();$('tkIn').value=LS.get('ttKey')||'';$('tkDlg').classList.remove('hide');};
 $('tkSave').onclick=()=>{const k=$('tkIn').value.trim();if(k.length<20){toast('คีย์สั้นเกินไป ลองคัดลอกใหม่');return;}
   LS.set('ttKey',k);$('tkDlg').classList.add('hide');trafficRemove();trafficAdd();};
 $('tkDel').onclick=()=>{LS.set('ttKey',null);$('tkIn').value='';trafficRemove();$('tkDlg').classList.add('hide');toast('ลบคีย์แล้ว');};
 $('tkClose').onclick=()=>$('tkDlg').classList.add('hide');
-$('bMute').onclick=()=>{muted=!muted;$('bMute').textContent=muted?'🔇':'🔊';if(muted)speechSynthesis.cancel();};
+const ICON_SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',ICON_MUTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>';
+function syncMute(){$('bMute').innerHTML=muted?ICON_MUTE:ICON_SPK;}
+syncMute();
+$('bMute').onclick=()=>{pickVoice();$('vOn').checked=!muted;$('vEnd').value=VO.end;$('vRate').value=VO.rate;$('vRateT').textContent=VO.rate.toFixed(2)+'x';$('vChime').checked=VO.chime;$('thm').value=theme;$('vDlg').classList.remove('hide');};
+$('vOn').onchange=()=>{muted=!$('vOn').checked;lsSet('vMute',muted?'1':null);syncMute();if(muted)speechSynthesis.cancel();};
+$('vSel').onchange=()=>{const v=thVoices[+$('vSel').value];if(v){thVoice=v;VO.voice=v.name;lsSet('vVoice',v.name);say('สวัสดี เสียงนี้เป็นอย่างไรบ้าง',true);}};
+$('vEnd').onchange=()=>{VO.end=$('vEnd').value;lsSet('vEnd',VO.end);};
+$('vRate').oninput=()=>{VO.rate=+$('vRate').value;$('vRateT').textContent=VO.rate.toFixed(2)+'x';lsSet('vRate',String(VO.rate));};
+$('vChime').onchange=()=>{VO.chime=$('vChime').checked;lsSet('vChime',VO.chime?'1':'0');};
+$('thm').onchange=()=>{theme=$('thm').value;lsSet('thm',theme);map._fellBack=0;map.setStyle(STYLES[theme]);};
+$('vTest').onclick=()=>say('อีก 300 เมตร เลี้ยวซ้าย เข้าสู่ถนนสุขุมวิท',true);
+$('vClose').onclick=()=>$('vDlg').classList.add('hide');
 $('bCenter').onclick=()=>{follow=true;previewUntil=0;$('bCenter').classList.remove('act');
   if(nav)tick();else if(me)map.easeTo({center:me,zoom:16,duration:600});};
 
