@@ -73,6 +73,8 @@ button{font:inherit;cursor:pointer;border:0}
 #jvDist{position:absolute;left:10px;top:8px;background:rgba(13,71,161,.92);color:#fff;font-weight:800;font-size:22px;padding:2px 10px;border-radius:10px}
 #jvTag{position:absolute;right:8px;bottom:6px;font-size:12px;color:#334155;background:rgba(255,255,255,.75);padding:1px 8px;border-radius:8px}
 
+#offer{position:fixed;left:8px;right:8px;bottom:calc(92px + env(safe-area-inset-bottom));background:#14532d;color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:6;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:16px;font-weight:600}
+#offer span{flex:1}#offer .btn{padding:10px 12px;font-size:15px}
 #tkDlg{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:30;display:grid;place-items:center;padding:16px}
 #tkDlg .box{background:#fff;border-radius:18px;padding:18px;max-width:440px;width:100%;font-size:15px;line-height:1.5}
 #tkDlg ol{padding-left:20px;margin:6px 0 10px}#tkDlg a{color:#1565c0;font-weight:600}
@@ -135,6 +137,7 @@ button{font:inherit;cursor:pointer;border:0}
 <div id="jv" class="hide"><canvas id="jvC"></canvas><div id="jvDist">–</div><div id="jvTag">ภาพ 3D ทางแยก · แตะเพื่อซ่อน</div></div>
 
 <div id="toast" class="hide"></div>
+<div id="offer" class="hide"><span id="offerT">–</span><button class="btn alt" id="offerUndo">ใช้เส้นเดิม</button></div>
 <div id="tkDlg" class="hide"><div class="box">
   <b style="font-size:19px">เปิดดูการจราจร</b>
   <p>ใช้ข้อมูลรถติดสดจาก TomTom ฟรีวันละ 50,000 ครั้ง ไม่ต้องใช้บัตร แค่สมัครเอาคีย์ครั้งเดียว:</p>
@@ -414,6 +417,8 @@ async function setDest(c,label){
     map.getSource('route').setData(line(rt.coords));
     $('sum').textContent=fmtD(rt.total)+' · '+fmtT(rt.duration);
     $('sumSub').textContent='ไป '+label+' · ถึงประมาณ '+clock(rt.duration);
+    trafficEta=null;oldRt=null;
+    if(LS.get('ttKey'))evalTraffic(from,0,true).then(()=>{if(trafficEta&&!oldRt&&!nav){$('sum').textContent=fmtD(rt.total)+' · '+fmtT(trafficEta.sec)+' (รวมรถติด)';}});
     const b=new maplibregl.LngLatBounds();rt.coords.forEach(p=>b.extend(p));
     map.fitBounds(b,{padding:{top:60,bottom:220,left:40,right:40},pitch:0,bearing:0,duration:800});
   }catch(e){$('sum').textContent='หาเส้นทางไม่ได้';$('sumSub').textContent='ลองเลือกจุดอื่น หรือรอสักครู่แล้วลองใหม่';}
@@ -435,7 +440,7 @@ async function startNav(simulate){
   if(simulate)startSim();else if(me)tick();
 }
 function stopNav(){
-  nav=false;stopSim();jvHide();clearTurn();JV.step=-1;JV.closed=-1;
+  nav=false;stopSim();jvHide();clearTurn();trafficEta=null;slowSince=0;$('offer').classList.add('hide');JV.step=-1;JV.closed=-1;
   $('banner').classList.add('hide');$('hud').classList.add('hide');$('sheet').classList.remove('hide');
   try{wakeLock&&wakeLock.release();}catch(e){}wakeLock=null;
   map.easeTo({pitch:0,bearing:0,zoom:14,padding:{top:0,bottom:0,left:0,right:0},duration:600});
@@ -513,9 +518,12 @@ function tick(){
   }else jvHide();
 
   // แถบล่าง
-  const sec=rt.duration*(remain/rt.total);
+  let sec=rt.duration*(remain/rt.total),tx='';
+  if(trafficEta){const base=Math.max(1,rt.total-trafficEta.along);sec=trafficEta.sec*Math.min(1,remain/base);
+    tx=trafficEta.delay>=60?' · ติด +'+Math.round(trafficEta.delay/60)+' นาที':' · รวมรถติดแล้ว';}
   $('hEta').textContent='ถึง '+clock(sec);
-  $('hRem').textContent=fmtD(remain)+' · '+fmtT(sec);
+  $('hRem').textContent=fmtD(remain)+' · '+fmtT(sec)+tx;
+  trafficWatch(s,dMan);
   $('spd').innerHTML=Math.round(meSpeed*3.6)+'<small>กม./ชม.</small>';
 
   // ตำแหน่งรถบนเส้น + กล้อง
@@ -574,7 +582,7 @@ function voice(n,next,after,d){
 
 async function reroute(){
   lastReroute=Date.now();offCount=0;toast('ออกนอกเส้นทาง กำลังหาเส้นทางใหม่…');say('กำลังคำนวณเส้นทางใหม่');
-  try{rt=await getRoute(me,dest);lastIdx=0;spoken={};lastStep=-1;clearTurn();tick();}
+  try{rt=await getRoute(me,dest);lastIdx=0;spoken={};lastStep=-1;clearTurn();trafficEta=null;lastTT=Date.now()-150000;tick();}
   catch(e){toast('หาเส้นทางใหม่ไม่ได้ จะลองอีกครั้ง');}
 }
 
@@ -594,6 +602,56 @@ $('b3d').onclick=()=>{is3D=!is3D;$('b3d').classList.toggle('act',is3D);$('b3d').
   if(map.getLayer('b3d'))map.setLayoutProperty('b3d','visibility',is3D?'visible':'none');
   if(!is3D)jvHide();
   if(!nav)map.easeTo({pitch:is3D?55:0,duration:500});else tick();};
+/* ========== เลี่ยงรถติด (TomTom Routing + OSRM) ========== */
+let ttBusy=false,lastTT=0,slowSince=0,trafficEta=null,oldRt=null,offerTm=null;
+async function ttRoute(from,to,support){
+  const key=LS.get('ttKey');if(!key)return null;
+  const url='https://api.tomtom.com/routing/1/calculateRoute/'+from[1]+','+from[0]+':'+to[1]+','+to[0]+'/json?key='+encodeURIComponent(key)+'&traffic=true&travelMode=car&routeType=fastest&computeTravelTimeFor=all';
+  const opt=support?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({supportingPoints:support.map(p=>({latitude:+p[1].toFixed(6),longitude:+p[0].toFixed(6)}))})}:{};
+  const r=await fetch(url,opt);if(!r.ok)throw new Error('tt '+r.status);
+  const js=await r.json();return js.routes&&js.routes[0];
+}
+function restPts(fromAlong){const pts=[],step=Math.max(60,(rt.total-fromAlong)/280);for(let d=fromAlong;d<rt.total;d+=step)pts.push(pointAt(d));pts.push(rt.coords[rt.coords.length-1]);return pts;}
+async function osrmVia(from,vias,to){
+  const all=[from,...vias,to],q=all.map(p=>p[0].toFixed(6)+','+p[1].toFixed(6)).join(';');
+  const r=await fetch(OSRM+q+'?overview=full&geometries=geojson&steps=true&waypoints=0;'+(all.length-1));
+  const js=await r.json();if(js.code!=='Ok'||!js.routes.length)throw new Error('osrm');return build(js.routes[0]);
+}
+function resetGuidance(){lastIdx=0;spoken={};lastStep=-1;clearTurn();try{JV.step=-1;JV.D=null;}catch(e){}}
+// เทียบเส้นทางปัจจุบัน (นับรถติด) กับเส้นที่เร็วที่สุดตอนนี้ ถ้าเร็วกว่าชัดเจนก็เปลี่ยนให้
+async function evalTraffic(from,fromAlong,silent){
+  if(ttBusy||!rt||!dest||!LS.get('ttKey'))return;
+  ttBusy=true;lastTT=Date.now();
+  try{
+    if(rt.total-fromAlong<1500)return;
+    const [cur,best]=await Promise.all([ttRoute(from,dest,restPts(fromAlong)),ttRoute(from,dest,null)]);
+    if(cur)trafficEta={sec:cur.summary.travelTimeInSeconds,delay:cur.summary.trafficDelayInSeconds||0,along:fromAlong};
+    if(!cur||!best)return;
+    const save=cur.summary.travelTimeInSeconds-best.summary.travelTimeInSeconds;
+    if(save<180||save<cur.summary.travelTimeInSeconds*0.1)return;
+    const bp=best.legs[0].points.map(p=>[p.longitude,p.latitude]),vias=[];
+    for(let i=1;i<=8;i++)vias.push(bp[Math.floor(bp.length*i/9)]);
+    const nr=await osrmVia(from,vias,dest);
+    if(Math.abs(nr.total-best.summary.lengthInMeters)>best.summary.lengthInMeters*0.25)return;
+    oldRt={rt,eta:trafficEta};rt=nr;resetGuidance();
+    trafficEta={sec:best.summary.travelTimeInSeconds,delay:best.summary.trafficDelayInSeconds||0,along:0};
+    map.getSource('route').setData(line(rt.coords));
+    const mins=Math.round(save/60);
+    if(silent){$('sum').textContent=fmtD(rt.total)+' · '+fmtT(trafficEta.sec)+' (รวมรถติด)';$('sumSub').textContent='เลือกเส้นเลี่ยงรถติดให้แล้ว เร็วกว่าประมาณ '+mins+' นาที';}
+    else{say('รถติดข้างหน้า เปลี่ยนเป็นเส้นทางใหม่ เร็วขึ้นประมาณ '+mins+' นาที');tick();}
+    $('offerT').textContent='เปลี่ยนเส้นเลี่ยงรถติด เร็วขึ้น ~'+mins+' นาที';$('offer').classList.remove('hide');
+    clearTimeout(offerTm);offerTm=setTimeout(()=>{$('offer').classList.add('hide');oldRt=null;},15000);
+  }catch(e){}finally{ttBusy=false;}
+}
+$('offerUndo').onclick=()=>{if(!oldRt)return;rt=oldRt.rt;trafficEta=oldRt.eta;oldRt=null;resetGuidance();map.getSource('route').setData(line(rt.coords));
+  $('offer').classList.add('hide');if(nav){say('กลับไปใช้เส้นทางเดิม');tick();}else{$('sum').textContent=fmtD(rt.total)+' · '+fmtT(trafficEta?trafficEta.sec:rt.duration);$('sumSub').textContent='ไป '+destLabel;}};
+function trafficWatch(s,dMan){
+  if(!LS.get('ttKey')||!nav)return;
+  const now=Date.now();
+  if(meSpeed<1.5&&dMan>150){if(!slowSince)slowSince=now;}else slowSince=0;
+  const stuck=slowSince&&now-slowSince>90000&&now-lastTT>60000;
+  if(stuck||now-lastTT>180000){if(stuck)slowSince=now;evalTraffic(me,s.along,false);}
+}
 /* ========== การจราจร (TomTom) ========== */
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 let trafficOn=false,trafficTimer=null,trafficErr=0;
