@@ -727,11 +727,12 @@ function trafficRemove(){
 }
 map.on('error',e=>{if(trafficOn&&e&&e.sourceId==='traffic'&&++trafficErr===3)toast('โหลดข้อมูลจราจรไม่ได้ ตรวจคีย์อีกครั้ง (กดค้างปุ่ม "จร")',4500);});
 map.on('load',()=>{if(LS.get('ttOn')&&LS.get('ttKey'))trafficAdd(true);});
+try{if(window.KhabNative&&LS.get('ttKey'))KhabNative.setTomTomKey(LS.get('ttKey'));}catch(e){}
 $('bTraffic').onclick=()=>{trafficOn?trafficRemove():trafficAdd();};
 $('bTraffic').oncontextmenu=e=>{e.preventDefault();$('tkIn').value=LS.get('ttKey')||'';$('tkDlg').classList.remove('hide');};
 $('tkSave').onclick=()=>{const k=$('tkIn').value.trim();if(k.length<20){toast('คีย์สั้นเกินไป ลองคัดลอกใหม่');return;}
-  LS.set('ttKey',k);$('tkDlg').classList.add('hide');trafficRemove();trafficAdd();};
-$('tkDel').onclick=()=>{LS.set('ttKey',null);$('tkIn').value='';trafficRemove();$('tkDlg').classList.add('hide');toast('ลบคีย์แล้ว');};
+  LS.set('ttKey',k);try{window.KhabNative&&KhabNative.setTomTomKey(k);}catch(e){}$('tkDlg').classList.add('hide');trafficRemove();trafficAdd();};
+$('tkDel').onclick=()=>{LS.set('ttKey',null);try{window.KhabNative&&KhabNative.setTomTomKey('');}catch(e){}$('tkIn').value='';trafficRemove();$('tkDlg').classList.add('hide');toast('ลบคีย์แล้ว');};
 $('tkClose').onclick=()=>$('tkDlg').classList.add('hide');
 const ICON_SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',ICON_MUTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>';
 function syncMute(){$('bMute').innerHTML=muted?ICON_MUTE:ICON_SPK;}

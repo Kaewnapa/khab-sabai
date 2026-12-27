@@ -248,6 +248,41 @@ object Http {
         try { return c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
     }
     fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+    fun post(url: String, json: String): String {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10000; readTimeout = 15000; requestMethod = "POST"; doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+        }
+        try {
+            c.outputStream.use { it.write(json.toByteArray()) }
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
+    }
+}
+
+/* ========== TomTom: เส้นทางนับรถติด (ใช้คีย์เดียวกับปุ่ม "จร" บนมือถือ) ========== */
+object TomTom {
+    class Res(val sec: Double, val delay: Double, val length: Double, val points: List<DoubleArray>)
+    fun key(ctx: Context): String? = ctx.applicationContext.getSharedPreferences("khab", Context.MODE_PRIVATE)
+        .getString("ttKey", null)?.takeIf { it.length >= 20 }
+    fun saveKey(ctx: Context, k: String?) {
+        ctx.applicationContext.getSharedPreferences("khab", Context.MODE_PRIVATE).edit().putString("ttKey", k?.takeIf { it.length >= 20 }).apply()
+    }
+    /** support = จุดตามเส้นทางเดิม (คำนวณเวลารวมรถติดของเส้นนั้น) หรือ null = หาเส้นที่เร็วที่สุดตอนนี้ */
+    fun route(key: String, from: DoubleArray, to: DoubleArray, support: List<DoubleArray>?): Res {
+        val url = String.format(Locale.US, "https://api.tomtom.com/routing/1/calculateRoute/%.6f,%.6f:%.6f,%.6f/json", from[1], from[0], to[1], to[0]) +
+            "?key=" + Http.enc(key) + "&traffic=true&travelMode=car&routeType=fastest&computeTravelTimeFor=all"
+        val body = if (support != null) {
+            val arr = org.json.JSONArray()
+            support.forEach { arr.put(JSONObject().put("latitude", it[1]).put("longitude", it[0])) }
+            Http.post(url, JSONObject().put("supportingPoints", arr).toString())
+        } else Http.get(url)
+        val r = JSONObject(body).getJSONArray("routes").getJSONObject(0)
+        val sm = r.getJSONObject("summary")
+        val ps = r.getJSONArray("legs").getJSONObject(0).getJSONArray("points")
+        val pts = (0 until ps.length()).map { ps.getJSONObject(it).let { o -> doubleArrayOf(o.getDouble("longitude"), o.getDouble("latitude")) } }
+        return Res(sm.optDouble("travelTimeInSeconds"), sm.optDouble("trafficDelayInSeconds", 0.0), sm.optDouble("lengthInMeters"), pts)
+    }
 }
 
 /* ========== เสียงพูดภาษาไทย (ออกลำโพงรถผ่านช่องเสียงนำทาง) ========== */

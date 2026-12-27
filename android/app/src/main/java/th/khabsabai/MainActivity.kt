@@ -106,5 +106,6 @@ class MainActivity : AppCompatActivity() {
             return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
         }
         @JavascriptInterface fun isApp(): Boolean = true
+        @JavascriptInterface fun setTomTomKey(k: String) { TomTom.saveKey(this@MainActivity, k.ifEmpty { null }) }
     }
 }

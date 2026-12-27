@@ -26,6 +26,7 @@ import th.khabsabai.Geo
 import th.khabsabai.NavState
 import th.khabsabai.Route
 import th.khabsabai.Thai
+import th.khabsabai.TomTom
 import th.khabsabai.Voice
 import th.khabsabai.Step as RStep
 import java.util.TimeZone
@@ -55,6 +56,14 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
     private var lastReroute = 0L
     private var turnN = -1
     private var arrived = false
+    // ระบบรถติด (TomTom)
+    private var ttKey: String? = null
+    private var ttBusy = false
+    private var lastTT = 0L
+    private var slowSince = 0L
+    private var tEtaSec = -1.0; private var tEtaDelay = 0.0; private var tEtaAlong = 0.0
+    private var oldRoute: Route? = null
+    private var undoUntil = 0L
 
     // ค่าที่ใช้วาดป้ายบอกทาง
     private var gStep: RStep? = null
@@ -66,13 +75,22 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
     init {
         lifecycle.addObserver(this)
         car.getCarService(AppManager::class.java).setSurfaceCallback(map)
-        map.onReady = { rt?.let { map.setRoute(it.coords) }; me?.let { map.setMe(it, meHead); if (!nav) map.follow(it, 0.0, 15.5, 0.0, 600) } }
+        ttKey = TomTom.key(car)
+        map.onReady = { map.setTraffic(ttKey); rt?.let { map.setRoute(it.coords) }; me?.let { map.setMe(it, meHead); if (!nav) map.follow(it, 0.0, 15.5, 0.0, 600) } }
         map.onUserMove = { if (nav) { follow = false; invalidate() } }
         navMgr.setNavigationManagerCallback(object : NavigationManagerCallback {
             override fun onStopNavigation() { stopNav() }
             override fun onAutoDriveEnabled() { rt?.let { startSim() } }
         })
         scope.launch { NavState.pending.collectLatest { if (!nav) invalidate() } }
+        // อัปเดตสีจราจรทุก 2 นาที (และรับคีย์ใหม่ถ้าเพิ่งใส่บนมือถือ)
+        scope.launch {
+            while (isActive) {
+                delay(120_000)
+                val k = TomTom.key(carContext)
+                if (k != ttKey) { ttKey = k; map.setTraffic(k) } else map.refreshTraffic()
+            }
+        }
     }
 
     /* ---------- ตำแหน่ง GPS ---------- */
@@ -110,6 +128,7 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
                 rt = r; loading = false; arrived = false
                 map.setRoute(r.coords)
                 nav = true; follow = true; spoken.clear(); lastStep = -1; turnN = -1; offCount = 0
+                tEtaSec = -1.0; oldRoute = null; lastTT = 0L; slowSince = 0L; ttKey = TomTom.key(carContext)
                 try { navMgr.navigationStarted() } catch (_: Exception) {}
                 voice.say("เริ่มนำทาง ไป " + d.label.ifEmpty { "จุดหมาย" })
                 if (simulate) startSim() else tick()
@@ -120,7 +139,7 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
     }
     private fun stopNav() {
         stopSim(); nav = false; rt = null; gStep = null; arrived = false
-        map.setRoute(null); map.setTurn(null, 0.0)
+        map.setRoute(null); map.setTurn(null, 0.0); map.hideJunction(); tEtaSec = -1.0; oldRoute = null
         try { navMgr.navigationEnded() } catch (_: Exception) {}
         me?.let { map.follow(it, 0.0, 15.5, 0.0, 600) }
         invalidate()
@@ -157,6 +176,7 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
         val next = r.steps.getOrNull(k + 1)
         val remain = r.total - s.along
         if (remain < 25 || (next == null && remain < 40)) {
+            map.hideJunction()
             if (!arrived) { arrived = true; voice.say("ถึงจุดหมายแล้ว"); scope.launch { delay(3000); stopNav() } }
             return
         }
@@ -164,6 +184,7 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
         gStep = next; gAfter = r.steps.getOrNull(k + 2)
         gDist = if (next != null) next.startDist - s.along else remain
         gRemain = remain; gSec = r.duration * (remain / r.total)
+        if (tEtaSec > 0) gSec = tEtaSec * min(1.0, remain / max(1.0, r.total - tEtaAlong))
         if (next != null) {
             if (turnN != k + 1) {
                 turnN = k + 1
@@ -174,6 +195,10 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
                 } else map.setTurn(null, 0.0)
             }
             speak(k + 1, next, gAfter, gDist)
+            if (gDist < 450 && next.type != "arrive" && next.type != "depart") {
+                val a = r.pointAt(next.startDist - 60)
+                map.showJunction(next.location, Geo.brg(a, next.location), Thai.fmtD(gDist))
+            } else map.hideJunction()
         }
         val onRoute = s.d < 30
         val pos = if (onRoute) s.pt else p
@@ -187,6 +212,7 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
         }
         invalidate()
         updateTrip()
+        trafficWatch(s.along, gDist)
     }
 
     private fun speak(n: Int, next: RStep, after: RStep?, d: Double) {
@@ -207,9 +233,58 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
         scope.launch {
             try {
                 val r = withContext(Dispatchers.IO) { Route.fetch(listOf(p, doubleArrayOf(d.lng, d.lat)), if (meSpeed > 2) meHead else null) }
-                rt = r; spoken.clear(); lastStep = -1; turnN = -1; map.setRoute(r.coords); tick()
+                rt = r; spoken.clear(); lastStep = -1; turnN = -1; tEtaSec = -1.0; lastTT = System.currentTimeMillis() - 150_000; map.setRoute(r.coords); tick()
             } catch (_: Exception) {}
         }
+    }
+
+    /* ---------- เลี่ยงรถติด ---------- */
+    private fun trafficWatch(along: Double, dMan: Double) {
+        if (ttKey == null || !nav) return
+        val now = System.currentTimeMillis()
+        if (meSpeed < 1.5 && dMan > 150) { if (slowSince == 0L) slowSince = now } else slowSince = 0L
+        val stuck = slowSince != 0L && now - slowSince > 90_000 && now - lastTT > 60_000
+        if (stuck || now - lastTT > 180_000) { if (stuck) slowSince = now; evalTraffic(along) }
+    }
+    /** เทียบเส้นปัจจุบัน (นับรถติด) กับเส้นที่เร็วที่สุดตอนนี้ ถ้าเร็วกว่าชัดเจนก็เปลี่ยนให้ */
+    private fun evalTraffic(along: Double) {
+        val key = ttKey ?: return; val r = rt ?: return; val p = me ?: return; val d = dest ?: return
+        if (ttBusy || r.total - along < 1500) return
+        ttBusy = true; lastTT = System.currentTimeMillis()
+        scope.launch {
+            try {
+                val to = doubleArrayOf(d.lng, d.lat)
+                val support = ArrayList<DoubleArray>(); val step = max(60.0, (r.total - along) / 280)
+                var x = along; while (x < r.total) { support.add(r.pointAt(x)); x += step }; support.add(r.coords.last())
+                val (cur, best) = withContext(Dispatchers.IO) {
+                    val a = async { TomTom.route(key, p, to, support) }; val b = async { TomTom.route(key, p, to, null) }
+                    a.await() to b.await()
+                }
+                tEtaSec = cur.sec; tEtaDelay = cur.delay; tEtaAlong = along
+                val save = cur.sec - best.sec
+                if (save >= 180 && save >= cur.sec * 0.1 && best.points.size > 10) {
+                    val vias = (1..8).map { best.points[best.points.size * it / 9] }
+                    val nr = withContext(Dispatchers.IO) { Route.fetch(listOf(p) + vias + listOf(to)) }
+                    if (abs(nr.total - best.length) <= best.length * 0.25 && rt === r) {
+                        oldRoute = r; rt = nr; spoken.clear(); lastStep = -1; turnN = -1
+                        tEtaSec = best.sec; tEtaDelay = best.delay; tEtaAlong = 0.0
+                        map.setRoute(nr.coords)
+                        undoUntil = System.currentTimeMillis() + 15_000
+                        voice.say("รถติดข้างหน้า เปลี่ยนเป็นเส้นทางใหม่ เร็วขึ้นประมาณ ${(save / 60).roundToInt()} นาที")
+                        CarToastHelper.show(carContext, "เปลี่ยนเส้นเลี่ยงรถติด เร็วขึ้น ~${(save / 60).roundToInt()} นาที")
+                        scope.launch { delay(15_500); invalidate() }
+                        tick()
+                    }
+                }
+                invalidate()
+            } catch (_: Exception) {
+            } finally { ttBusy = false }
+        }
+    }
+    private fun undoTraffic() {
+        val o = oldRoute ?: return
+        rt = o; oldRoute = null; undoUntil = 0; tEtaSec = -1.0; spoken.clear(); lastStep = -1; turnN = -1
+        map.setRoute(o.coords); voice.say("กลับไปใช้เส้นทางเดิม"); tick()
     }
 
     /* ---------- ข้อมูลส่งให้หน้าปัด/จอรถ ---------- */
@@ -219,7 +294,9 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
 
     private fun estimate(): TravelEstimate =
         TravelEstimate.Builder(distance(gRemain), DateTimeWithZone.create(System.currentTimeMillis() + (gSec * 1000).toLong(), TimeZone.getDefault()))
-            .setRemainingTimeSeconds(gSec.toLong()).build()
+            .setRemainingTimeSeconds(gSec.toLong())
+            .apply { if (tEtaSec > 0) setRemainingTimeColor(if (tEtaDelay >= 300) CarColor.RED else if (tEtaDelay >= 60) CarColor.YELLOW else CarColor.GREEN) }
+            .build()
 
     private fun icon(b: android.graphics.Bitmap) = CarIcon.Builder(IconCompat.createWithBitmap(b)).build()
 
@@ -302,8 +379,10 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
                 b.setDestinationTravelEstimate(estimate())
             }
             strip.addAction(act("จบ") { stopNav() })
+            if (oldRoute != null && System.currentTimeMillis() < undoUntil) strip.addAction(act("เส้นเดิม") { undoTraffic() })
             strip.addAction(act(if (tilt3D) "2D" else "3D") { tilt3D = !tilt3D; tick() })
-            strip.addAction(act(if (voice.muted) "เปิดเสียง" else "ปิดเสียง") { voice.muted = !voice.muted; invalidate() })
+            if (oldRoute == null || System.currentTimeMillis() >= undoUntil)
+                strip.addAction(act(if (voice.muted) "เปิดเสียง" else "ปิดเสียง") { voice.muted = !voice.muted; invalidate() })
         } else if (loading) {
             b.setNavigationInfo(RoutingInfo.Builder().setLoading(true).build())
             strip.addAction(act("ยกเลิก") { loading = false; invalidate() })
