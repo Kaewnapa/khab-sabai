@@ -21,7 +21,13 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
-import th.khabsabai.*
+import th.khabsabai.Dest
+import th.khabsabai.Geo
+import th.khabsabai.NavState
+import th.khabsabai.Route
+import th.khabsabai.Thai
+import th.khabsabai.Voice
+import th.khabsabai.Step as RStep
 import java.util.TimeZone
 import kotlin.math.*
 
@@ -51,8 +57,8 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
     private var arrived = false
 
     // ค่าที่ใช้วาดป้ายบอกทาง
-    private var gStep: Step? = null
-    private var gAfter: Step? = null
+    private var gStep: RStep? = null
+    private var gAfter: RStep? = null
     private var gDist = 0.0
     private var gRemain = 0.0
     private var gSec = 0.0
@@ -183,7 +189,7 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
         updateTrip()
     }
 
-    private fun speak(n: Int, next: Step, after: Step?, d: Double) {
+    private fun speak(n: Int, next: RStep, after: RStep?, d: Double) {
         val sp = spoken.getOrPut(n) { mutableSetOf() }
         val txt = Thai.instr(next)
         val then = if (after != null && after.startDist - next.startDist < 150) " แล้ว" + Thai.instr(after) else ""
@@ -217,9 +223,9 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
 
     private fun icon(b: android.graphics.Bitmap) = CarIcon.Builder(IconCompat.createWithBitmap(b)).build()
 
-    private fun turnAng(s: Step) = ((s.bearingAfter - s.bearingBefore + 540) % 360) - 180
+    private fun turnAng(s: RStep) = ((s.bearingAfter - s.bearingBefore + 540) % 360) - 180
 
-    private fun maneuverType(s: Step): Int {
+    private fun maneuverType(s: RStep): Int {
         val m = s.modifier
         val L = m.contains("left"); val R = m.contains("right")
         return when (s.type) {
@@ -250,7 +256,7 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
         else -> LaneDirection.SHAPE_UNKNOWN
     }
 
-    private fun carStep(s: Step, withLanes: Boolean): androidx.car.app.navigation.model.Step {
+    private fun carStep(s: RStep, withLanes: Boolean): androidx.car.app.navigation.model.Step {
         val type = maneuverType(s)
         val mb = Maneuver.Builder(type).setIcon(icon(Icons.maneuver(s.type, s.modifier, s.exit, turnAng(s))))
         if (type == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW) mb.setRoundaboutExitNumber(max(1, s.exit))
