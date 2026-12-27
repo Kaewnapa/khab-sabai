@@ -73,6 +73,11 @@ button{font:inherit;cursor:pointer;border:0}
 #jvDist{position:absolute;left:10px;top:8px;background:rgba(13,71,161,.92);color:#fff;font-weight:800;font-size:22px;padding:2px 10px;border-radius:10px}
 #jvTag{position:absolute;right:8px;bottom:6px;font-size:12px;color:#334155;background:rgba(255,255,255,.75);padding:1px 8px;border-radius:8px}
 
+#tkDlg{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:30;display:grid;place-items:center;padding:16px}
+#tkDlg .box{background:#fff;border-radius:18px;padding:18px;max-width:440px;width:100%;font-size:15px;line-height:1.5}
+#tkDlg ol{padding-left:20px;margin:6px 0 10px}#tkDlg a{color:#1565c0;font-weight:600}
+#tkIn{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:2px solid #cbd5e1;border-radius:12px}
+#tkDlg small{display:block;color:#64748b;margin-top:10px}
 /* หมุดตำแหน่งรถ */
 .puck{width:46px;height:46px}
 .maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{bottom:calc(120px + env(safe-area-inset-bottom))}
@@ -96,6 +101,7 @@ button{font:inherit;cursor:pointer;border:0}
 
 <div id="fabs">
   <button class="fab act" id="b3d">3D</button>
+  <button class="fab" id="bTraffic" title="การจราจร">จร</button>
   <button class="fab" id="bMute" title="เสียง">🔊</button>
   <button class="fab" id="bCenter" title="กลับมาที่รถ">◎</button>
 </div>
@@ -129,6 +135,14 @@ button{font:inherit;cursor:pointer;border:0}
 <div id="jv" class="hide"><canvas id="jvC"></canvas><div id="jvDist">–</div><div id="jvTag">ภาพ 3D ทางแยก · แตะเพื่อซ่อน</div></div>
 
 <div id="toast" class="hide"></div>
+<div id="tkDlg" class="hide"><div class="box">
+  <b style="font-size:19px">เปิดดูการจราจร</b>
+  <p>ใช้ข้อมูลรถติดสดจาก TomTom ฟรีวันละ 50,000 ครั้ง ไม่ต้องใช้บัตร แค่สมัครเอาคีย์ครั้งเดียว:</p>
+  <ol><li>เปิด <a href="https://developer.tomtom.com/" target="_blank" rel="noopener">developer.tomtom.com</a> แล้วสมัคร/เข้าสู่ระบบ</li><li>ไปที่ Dashboard → Keys คัดลอกคีย์ (ตัวอักษรยาวๆ)</li><li>วางคีย์ด้านล่าง แล้วกดบันทึก</li></ol>
+  <input id="tkIn" placeholder="วางคีย์ TomTom ที่นี่" autocomplete="off">
+  <div class="row" style="margin-top:10px"><button class="btn" id="tkSave">บันทึก</button><button class="btn alt" id="tkDel">ลบคีย์</button><button class="btn alt" id="tkClose">ปิด</button></div>
+  <small>คีย์เก็บไว้ในเครื่องนี้เท่านั้น ไม่ขึ้น GitHub · กดค้างปุ่ม "จร" เพื่อเปิดหน้านี้อีกครั้ง</small>
+</div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="jv3d.js"></script>
@@ -580,6 +594,32 @@ $('b3d').onclick=()=>{is3D=!is3D;$('b3d').classList.toggle('act',is3D);$('b3d').
   if(map.getLayer('b3d'))map.setLayoutProperty('b3d','visibility',is3D?'visible':'none');
   if(!is3D)jvHide();
   if(!nav)map.easeTo({pitch:is3D?55:0,duration:500});else tick();};
+/* ========== การจราจร (TomTom) ========== */
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+let trafficOn=false,trafficTimer=null,trafficErr=0;
+function trafficURL(key){return 'https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?thickness=10&tileSize=256&key='+encodeURIComponent(key)+'&t='+Math.floor(Date.now()/120000);}
+function trafficAdd(){
+  const key=LS.get('ttKey');if(!key){$('tkDlg').classList.remove('hide');return;}
+  if(!map.getSource('traffic'))map.addSource('traffic',{type:'raster',tiles:[trafficURL(key)],tileSize:256,maxzoom:16,attribution:'Traffic © TomTom'});
+  if(!map.getLayer('traffic'))map.addLayer({id:'traffic',type:'raster',source:'traffic',paint:{'raster-opacity':.9,'raster-fade-duration':0}},map.getLayer('rCase')?'rCase':undefined);
+  trafficOn=true;trafficErr=0;$('bTraffic').classList.add('act');
+  toast('การจราจร: เขียว = คล่อง · ส้ม = ช้า · แดง = ติด',3500);
+  clearInterval(trafficTimer);
+  trafficTimer=setInterval(()=>{const src=map.getSource('traffic');if(src&&src.setTiles)src.setTiles([trafficURL(LS.get('ttKey')||'')]);},120000);
+  LS.set('ttOn','1');
+}
+function trafficRemove(){
+  if(map.getLayer('traffic'))map.removeLayer('traffic');if(map.getSource('traffic'))map.removeSource('traffic');
+  trafficOn=false;clearInterval(trafficTimer);$('bTraffic').classList.remove('act');LS.set('ttOn',null);
+}
+map.on('error',e=>{if(trafficOn&&e&&e.sourceId==='traffic'&&++trafficErr===3)toast('โหลดข้อมูลจราจรไม่ได้ ตรวจคีย์อีกครั้ง (กดค้างปุ่ม "จร")',4500);});
+map.on('load',()=>{if(LS.get('ttOn')&&LS.get('ttKey'))trafficAdd();});
+$('bTraffic').onclick=()=>{trafficOn?trafficRemove():trafficAdd();};
+$('bTraffic').oncontextmenu=e=>{e.preventDefault();$('tkIn').value=LS.get('ttKey')||'';$('tkDlg').classList.remove('hide');};
+$('tkSave').onclick=()=>{const k=$('tkIn').value.trim();if(k.length<20){toast('คีย์สั้นเกินไป ลองคัดลอกใหม่');return;}
+  LS.set('ttKey',k);$('tkDlg').classList.add('hide');trafficRemove();trafficAdd();};
+$('tkDel').onclick=()=>{LS.set('ttKey',null);$('tkIn').value='';trafficRemove();$('tkDlg').classList.add('hide');toast('ลบคีย์แล้ว');};
+$('tkClose').onclick=()=>$('tkDlg').classList.add('hide');
 $('bMute').onclick=()=>{muted=!muted;$('bMute').textContent=muted?'🔇':'🔊';if(muted)speechSynthesis.cancel();};
 $('bCenter').onclick=()=>{follow=true;previewUntil=0;$('bCenter').classList.remove('act');
   if(nav)tick();else if(me)map.easeTo({center:me,zoom:16,duration:600});};
