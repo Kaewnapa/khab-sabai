@@ -388,6 +388,7 @@ class NavScreen(car: CarContext) : Screen(car), DefaultLifecycleObserver {
             strip.addAction(act("ยกเลิก") { loading = false; invalidate() })
         } else {
             strip.addAction(act("ค้นหา") { screenManager.push(SearchScreen(carContext) { d -> startTo(d) }) })
+            th.khabsabai.Places.home(carContext)?.let { h -> strip.addAction(act("บ้าน") { startTo(Dest(h.lat, h.lng, "บ้าน")) }) }
             NavState.pending.value?.let { d ->
                 val name = d.label.ifEmpty { "จุดจากมือถือ" }.take(18)
                 strip.addAction(act("ไป: $name") { startTo(d) })

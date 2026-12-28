@@ -26,6 +26,17 @@ object NavState {
     @Volatile var carActive = false
 }
 
+/* ========== สถานที่ที่บันทึกไว้ (ส่งมาจากเว็บแอพบนมือถือ) ========== */
+data class Place(val type: String, val name: String, val lat: Double, val lng: Double)
+object Places {
+    fun save(ctx: Context, json: String) { ctx.applicationContext.getSharedPreferences("khab", Context.MODE_PRIVATE).edit().putString("places", json).apply() }
+    fun all(ctx: Context): List<Place> = try {
+        val a = org.json.JSONArray(ctx.applicationContext.getSharedPreferences("khab", Context.MODE_PRIVATE).getString("places", "[]"))
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> Place(o.optString("type"), o.optString("name"), o.getDouble("lat"), o.getDouble("lng")) } }
+    } catch (e: Exception) { emptyList() }
+    fun home(ctx: Context) = all(ctx).firstOrNull { it.type == "home" }
+}
+
 /* ========== เรขาคณิต ========== */
 object Geo {
     private const val R = 6371000.0

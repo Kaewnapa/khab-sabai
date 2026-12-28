@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
             return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
         }
         @JavascriptInterface fun isApp(): Boolean = true
+        @JavascriptInterface fun setPlaces(json: String) { Places.save(this@MainActivity, json) }
         /** เปิดลิงก์สั้น (maps.app.goo.gl ฯลฯ) จากในแอพโดยตรง แล้วส่งพิกัดกลับให้เว็บ */
         @JavascriptInterface fun resolveLink(text: String, cb: String) {
             if (!Regex("^[A-Za-z0-9_]+$").matches(cb)) return

@@ -47,12 +47,16 @@ class SearchScreen(car: CarContext, private val onPick: (Dest) -> Unit) : Screen
     override fun onGetTemplate(): Template {
         val items = ItemList.Builder()
         val pend = NavState.pending.value
-        val all = (if (pend != null) listOf(pend.copy(label = "จากมือถือ: " + pend.label.ifEmpty { "จุดที่ตั้งไว้" })) else emptyList()) + results
+        val order = mapOf("home" to 0, "star" to 1, "charge" to 2)
+        val saved = if (results.isEmpty()) th.khabsabai.Places.all(carContext).sortedBy { order[it.type] ?: 9 }.map {
+            Dest(it.lat, it.lng, (when (it.type) { "home" -> "บ้าน"; "charge" -> "ชาร์จ: "; else -> "★ " }) + (if (it.type == "home") "" else it.name))
+        } else emptyList()
+        val all = ((if (pend != null) listOf(pend.copy(label = "จากมือถือ: " + pend.label.ifEmpty { "จุดที่ตั้งไว้" })) else emptyList()) + saved + results).take(6)
         all.forEach { d ->
             items.addItem(Row.Builder().setTitle(d.label.ifEmpty { "ไม่มีชื่อ" })
                 .setOnClickListener { screenManager.pop(); onPick(d) }.build())
         }
-        items.setNoItemsMessage("พิมพ์ชื่อสถานที่ หรือพิกัด เช่น 13.7563, 100.5018")
+        items.setNoItemsMessage("พิมพ์ชื่อสถานที่ หรือพิกัด · บันทึกบ้าน/ติดดาว/สถานีชาร์จได้จากแอพบนมือถือ")
         val b = SearchTemplate.Builder(object : SearchTemplate.SearchCallback {
             override fun onSearchTextChanged(t: String) { search(t) }
             override fun onSearchSubmitted(t: String) { search(t) }

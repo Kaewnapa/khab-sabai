@@ -84,6 +84,20 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 #clipBar{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:7;display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:18px;background:linear-gradient(145deg,rgba(6,78,59,.94),rgba(4,47,46,.94));border:1px solid rgba(52,211,153,.4);box-shadow:0 12px 30px rgba(0,0,0,.45);color:#fff}
 #clipBar span{flex:1;min-width:0}#clipBar b{font-weight:500;display:block}#clipBar small{display:block;color:#a7f3d0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #clipBar .btn{padding:10px 14px;font-size:16px}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:none}#chips::-webkit-scrollbar{display:none}
+#chips button{flex:none;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:15px;color:var(--ink)}
+#chips button.on{background:linear-gradient(145deg,rgba(34,211,238,.9),rgba(37,99,235,.9));border-color:transparent}
+#chips svg{width:17px;height:17px;fill:currentColor}
+#results .pl{display:flex;align-items:center;gap:10px}
+#results .pl .ic{width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;background:rgba(34,211,238,.14);color:var(--cy)}
+#results .pl .ic svg{width:18px;height:18px;fill:currentColor}
+#results .pl .tx{flex:1;min-width:0}
+#results .pl .tx small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#results .pl button{flex:none;width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--mute);font-size:16px}
+#results .pl button.fav{color:var(--gold)}
+#results .hd{color:var(--mute);font-size:13px;padding:12px 4px 4px;border:0}
+.seg{display:flex;gap:6px}.seg button{flex:1;padding:11px 6px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:15px}
+.seg button.on{background:linear-gradient(145deg,#22d3ee,#2563eb);border-color:transparent;color:#fff}
 .dlg{position:fixed;inset:0;background:rgba(2,6,15,.6);z-index:30;display:grid;place-items:center;padding:16px}
 .dlg .box{background:linear-gradient(160deg,#121b2f,#0a1020);border:1px solid var(--line);border-radius:24px;padding:20px;max-width:440px;width:100%;font-size:15px;line-height:1.55;color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.6);max-height:88vh;overflow:auto}
 .dlg ol{padding-left:20px;margin:6px 0 10px}.dlg a{color:var(--cy);font-weight:500}
@@ -128,6 +142,13 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 <div id="sheet">
   <div id="pSearch">
     <form id="sForm"><input id="q" placeholder="ค้นหา หรือวางลิงก์ Google Maps / พิกัด" autocomplete="off"><button type="button" class="btn alt" id="bPaste">วาง</button><button class="btn">ไป</button></form>
+    <div id="chips">
+      <button data-k="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>บ้าน</button>
+      <button data-k="star"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.3L12 17.5 6.5 20.4l1-6.3L3 9.7l6.2-.9z"/></svg>ติดดาว</button>
+      <button data-k="charge"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>สถานีชาร์จ</button>
+      <button data-k="near"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>ชาร์จใกล้ฉัน</button>
+      <button data-k="recent"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5H2l3.5-4L9 9H6.7A6 6 0 1 0 12 6zm-1 3h2v5l4 2-1 1.7-5-2.7z"/></svg>ล่าสุด</button>
+    </div>
     <div id="results"></div>
     <div id="tip">วางลิงก์จาก Google Maps / Waze หรือพิกัด เช่น 13.6683, 100.6046 ได้เลย · หรือแตะบนแผนที่เพื่อปักหมุด</div>
   </div>
@@ -137,6 +158,7 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
     <div class="row">
       <button class="btn go" id="bStart">เริ่มนำทาง</button>
       <button class="btn alt" id="bSim">ทดลองขับ</button>
+      <button class="btn alt" id="bSave">บันทึก</button>
       <button class="btn alt" id="bCancel">ยกเลิก</button>
     </div>
   </div>
@@ -167,6 +189,14 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 </div></div>
 <div id="clipBar" class="hide"><span><b>พบลิงก์/พิกัดที่คัดลอกไว้</b><small id="clipT"></small></span><button class="btn go" id="clipGo">ไปที่นี่</button><button class="btn alt" id="clipX">✕</button></div>
 <div id="offer" class="hide"><span id="offerT">–</span><button class="btn alt" id="offerUndo">ใช้เส้นเดิม</button></div>
+<div id="saveDlg" class="dlg hide"><div class="box">
+  <b style="font-size:20px;font-weight:500">บันทึกสถานที่</b>
+  <label for="svName">ชื่อ</label><input id="svName" autocomplete="off">
+  <label>บันทึกเป็น</label>
+  <div class="seg" id="svType"><button data-t="star" class="on">ติดดาว</button><button data-t="home">บ้าน</button><button data-t="charge">สถานีชาร์จ</button></div>
+  <div class="row" style="margin-top:14px"><button class="btn" id="svOk">บันทึก</button><button class="btn alt" id="svCancel">ยกเลิก</button></div>
+  <small>"บ้าน" มีได้ที่เดียว บันทึกใหม่จะแทนที่เดิม · ทุกอย่างเก็บในเครื่องนี้ และขึ้นบนจอรถด้วย</small>
+</div></div>
 <div id="tkDlg" class="dlg hide"><div class="box">
   <b style="font-size:19px">เปิดดูการจราจร</b>
   <p>ใช้ข้อมูลรถติดสดจาก TomTom ฟรีวันละ 50,000 ครั้ง ไม่ต้องใช้บัตร แค่สมัครเอาคีย์ครั้งเดียว:</p>
@@ -489,7 +519,7 @@ function build(route){
   return {coords,cum,steps,total:cum[cum.length-1],duration:route.duration};
 }
 async function setDest(c,label){
-  dest=c;destLabel=label;try{window.KhabNative&&KhabNative.setDest(c[1],c[0],label||'');}catch(e){}destM.setLngLat(c).addTo(map);
+  dest=c;destLabel=label;addRecent(c,label);try{window.KhabNative&&KhabNative.setDest(c[1],c[0],label||'');}catch(e){}destM.setLngLat(c).addTo(map);
   const from=me||[map.getCenter().lng,map.getCenter().lat];
   if(!me)toast('ยังไม่มีตำแหน่ง GPS ใช้กลางแผนที่เป็นจุดเริ่มแทน',3000);
   $('pSearch').classList.add('hide');$('pRoute').classList.remove('hide');
@@ -511,6 +541,90 @@ function cancelRoute(){
   $('pRoute').classList.add('hide');$('pSearch').classList.remove('hide');
 }
 $('bCancel').onclick=cancelRoute;
+
+/* ========== สถานที่ที่บันทึกไว้: บ้าน / ติดดาว / สถานีชาร์จ / ล่าสุด ========== */
+const ICON={home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',star:'<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.3L12 17.5 6.5 20.4l1-6.3L3 9.7l6.2-.9z"/>',
+  charge:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',recent:'<path d="M12 4a8 8 0 1 1-7.4 5H2l3.5-4L9 9H6.7A6 6 0 1 0 12 6zm-1 3h2v5l4 2-1 1.7-5-2.7z"/>'};
+const TNAME={home:'บ้าน',star:'ติดดาว',charge:'สถานีชาร์จ',recent:'ล่าสุด'};
+function loadJ(k){try{return JSON.parse(lsGet(k)||'[]')||[]}catch(e){return []}}
+let places=loadJ('places'),recents=loadJ('recents');
+function savePlaces(){lsSet('places',JSON.stringify(places));try{window.KhabNative&&KhabNative.setPlaces&&KhabNative.setPlaces(JSON.stringify(places));}catch(e){}}
+savePlaces();
+function addRecent(c,label){
+  recents=recents.filter(r=>dist(c,[r.lng,r.lat])>40);
+  recents.unshift({name:label||'จุดหมาย',lat:+c[1].toFixed(6),lng:+c[0].toFixed(6),t:Date.now()});
+  recents=recents.slice(0,12);lsSet('recents',JSON.stringify(recents));
+}
+function farTxt(p){return me?fmtD(dist(me,[p.lng,p.lat])):'';}
+function row(p,type,opts={}){
+  const d=document.createElement('div');d.className='pl';
+  d.innerHTML='<span class="ic"><svg viewBox="0 0 24 24">'+(ICON[type]||ICON.star)+'</svg></span><span class="tx"><b></b><small></small></span>';
+  d.querySelector('b').textContent=p.name||TNAME[type];
+  d.querySelector('small').textContent=[farTxt(p),opts.sub||''].filter(Boolean).join(' · ');
+  d.onclick=()=>{$('results').innerHTML='';chipOn('');setDest([p.lng,p.lat],p.name||TNAME[type]);};
+  if(opts.del){const x=document.createElement('button');x.textContent='✕';x.title='ลบ';x.onclick=e=>{e.stopPropagation();opts.del();};d.append(x);}
+  if(opts.fav){const f=document.createElement('button');f.className='fav';f.innerHTML='<svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:currentColor">'+ICON.star+'</svg>';f.title='บันทึก';
+    f.onclick=e=>{e.stopPropagation();opts.fav();};d.append(f);}
+  return d;
+}
+function head(t){const h=document.createElement('div');h.className='hd';h.textContent=t;return h;}
+function chipOn(k){document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));}
+function showList(type){
+  const R=$('results');R.innerHTML='';chipOn(type);
+  if(type==='recent'){
+    if(!recents.length){R.append(head('ยังไม่มีปลายทางล่าสุด'));return;}
+    recents.forEach((p,i)=>R.append(row(p,'recent',{del:()=>{recents.splice(i,1);lsSet('recents',JSON.stringify(recents));showList('recent');},
+      fav:()=>openSave([p.lng,p.lat],p.name)})));
+    return;
+  }
+  const list=places.filter(p=>p.type===type);
+  if(!list.length){R.append(head(type==='charge'?'ยังไม่มีสถานีชาร์จที่บันทึก ลองกด "ชาร์จใกล้ฉัน" แล้วกดดาวเพื่อบันทึก':'ยังไม่มีที่ติดดาว ค้นหาปลายทาง แล้วกด "บันทึก"'));return;}
+  list.forEach(p=>R.append(row(p,type,{del:()=>{places=places.filter(x=>x!==p);savePlaces();showList(type);}})));
+}
+async function nearChargers(){
+  const R=$('results');chipOn('near');
+  const c=me||[map.getCenter().lng,map.getCenter().lat];
+  R.innerHTML='<div class="hd">กำลังหาสถานีชาร์จรอบตัว (10 กม.)…</div>';
+  const q='[out:json][timeout:20];nwr["amenity"="charging_station"](around:10000,'+c[1]+','+c[0]+');out center 60;';
+  try{
+    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+    const js=await r.json();
+    const list=(js.elements||[]).map(e=>{const t=e.tags||{},lat=e.lat??(e.center&&e.center.lat),lng=e.lon??(e.center&&e.center.lon);
+      const brand=t.brand||t.operator||t.network||'';const name=t.name||brand||'สถานีชาร์จ';
+      const plugs=[t['socket:type2_combo']?'CCS2':'',t['socket:type2']?'Type 2':'',t['socket:chademo']?'CHAdeMO':''].filter(Boolean).join(', ');
+      return {name:name+(brand&&!name.includes(brand)?' ('+brand+')':''),lat,lng,sub:plugs};}).filter(p=>p.lat&&p.lng);
+    list.sort((a,b)=>dist(c,[a.lng,a.lat])-dist(c,[b.lng,b.lat]));
+    R.innerHTML='';
+    if(!list.length){R.append(head('ไม่พบสถานีชาร์จในข้อมูลแผนที่รอบ 10 กม.'));return;}
+    R.append(head('สถานีชาร์จใกล้ที่สุด · กดดาวเพื่อบันทึก'));
+    list.slice(0,15).forEach(p=>R.append(row(p,'charge',{sub:p.sub,fav:()=>{places.push({type:'charge',name:p.name,lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6)});savePlaces();toast('บันทึกเป็นสถานีชาร์จแล้ว');}})));
+  }catch(e){R.innerHTML='<div class="hd">โหลดข้อมูลสถานีชาร์จไม่ได้ ลองใหม่อีกครั้ง</div>';}
+}
+document.querySelectorAll('#chips button').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.k;
+  if(b.classList.contains('on')){chipOn('');$('results').innerHTML='';return;}
+  if(k==='home'){const h=places.find(p=>p.type==='home');
+    if(h){$('results').innerHTML='';setDest([h.lng,h.lat],'บ้าน');}
+    else{chipOn('home');$('results').innerHTML='';$('results').append(head('ยังไม่ได้ตั้งบ้าน: ค้นหาที่อยู่บ้าน หรือแตะแผนที่ แล้วกด "บันทึก" → บ้าน'));}
+    return;}
+  if(k==='near'){nearChargers();return;}
+  showList(k);
+});
+// หน้าต่างบันทึก
+let svType='star',svPos=null;
+function openSave(c,name){svPos=c;$('svName').value=name||'';svType='star';
+  document.querySelectorAll('#svType button').forEach(b=>b.classList.toggle('on',b.dataset.t==='star'));$('saveDlg').classList.remove('hide');}
+document.querySelectorAll('#svType button').forEach(b=>b.onclick=()=>{svType=b.dataset.t;document.querySelectorAll('#svType button').forEach(x=>x.classList.toggle('on',x===b));
+  if(svType==='home')$('svName').value='บ้าน';});
+$('bSave').onclick=()=>{if(dest)openSave(dest,destLabel);};
+$('svCancel').onclick=()=>$('saveDlg').classList.add('hide');
+$('svOk').onclick=()=>{
+  if(!svPos)return;const name=$('svName').value.trim()||TNAME[svType];
+  if(svType==='home')places=places.filter(p=>p.type!=='home');
+  places=places.filter(p=>!(p.type===svType&&dist(svPos,[p.lng,p.lat])<30));
+  places.push({type:svType,name,lat:+svPos[1].toFixed(6),lng:+svPos[0].toFixed(6)});savePlaces();
+  $('saveDlg').classList.add('hide');toast('บันทึกเป็น "'+TNAME[svType]+'" แล้ว');
+};
 
 /* ========== เริ่ม / จบ การนำทาง ========== */
 async function startNav(simulate){
