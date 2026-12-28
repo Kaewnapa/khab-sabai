@@ -245,7 +245,7 @@ class KhabMap(private val car: CarContext) : SurfaceCallback {
     private fun addTraffic(st: Style, key: String) {
         try {
             trafficStamp = System.currentTimeMillis() / 120000
-            val url = "https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?thickness=10&tileSize=256&key=$key&t=$trafficStamp"
+            val url = "https://api.tomtom.com/maps/orbis/traffic/tile/flow/{z}/{x}/{y}.png?apiVersion=1&style=light&tileSize=256&key=$key&t=$trafficStamp"
             val ts = TileSet("2.1.0", url).apply { maxZoom = 16f; minZoom = 0f }
             st.addSource(RasterSource("traffic", ts, 256))
             val lyr = RasterLayer("traffic", "traffic").withProperties(rasterOpacity(0.9f))

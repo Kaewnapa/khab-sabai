@@ -281,14 +281,21 @@ object TomTom {
     }
     /** support = จุดตามเส้นทางเดิม (คำนวณเวลารวมรถติดของเส้นนั้น) หรือ null = หาเส้นที่เร็วที่สุดตอนนี้ */
     fun route(key: String, from: DoubleArray, to: DoubleArray, support: List<DoubleArray>?): Res {
-        val url = String.format(Locale.US, "https://api.tomtom.com/routing/1/calculateRoute/%.6f,%.6f:%.6f,%.6f/json", from[1], from[0], to[1], to[0]) +
-            "?key=" + Http.enc(key) + "&traffic=true&travelMode=car&routeType=fastest&computeTravelTimeFor=all"
-        val body = if (support != null) {
+        val loc = String.format(Locale.US, "%.6f,%.6f:%.6f,%.6f", from[1], from[0], to[1], to[0])
+        // ใช้ระบบ Orbis (คีย์ใหม่) ก่อน ถ้าไม่ได้ค่อยลองระบบเดิม
+        val urls = listOf(
+            "https://api.tomtom.com/maps/orbis/routing/calculateRoute/$loc/json?apiVersion=2&key=" + Http.enc(key) + "&traffic=live&travelMode=car&routeType=fast",
+            "https://api.tomtom.com/routing/1/calculateRoute/$loc/json?key=" + Http.enc(key) + "&traffic=true&travelMode=car&routeType=fastest&computeTravelTimeFor=all")
+        val payload = support?.let {
             val arr = org.json.JSONArray()
-            support.forEach { arr.put(JSONObject().put("latitude", it[1]).put("longitude", it[0])) }
-            Http.post(url, JSONObject().put("supportingPoints", arr).toString())
-        } else Http.get(url)
-        val r = JSONObject(body).getJSONArray("routes").getJSONObject(0)
+            it.forEach { p -> arr.put(JSONObject().put("latitude", p[1]).put("longitude", p[0])) }
+            JSONObject().put("supportingPoints", arr).toString()
+        }
+        var body: String? = null; var err: Exception? = null
+        for (u in urls) {
+            try { body = if (payload != null) Http.post(u, payload) else Http.get(u); break } catch (e: Exception) { err = e }
+        }
+        val r = JSONObject(body ?: throw (err ?: Exception("tt"))).getJSONArray("routes").getJSONObject(0)
         val sm = r.getJSONObject("summary")
         val ps = r.getJSONArray("legs").getJSONObject(0).getJSONArray("points")
         val pts = (0 until ps.length()).map { ps.getJSONObject(it).let { o -> doubleArrayOf(o.getDouble("longitude"), o.getDouble("latitude")) } }
