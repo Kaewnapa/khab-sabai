@@ -57,6 +57,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIntent(intent) }
 
+    /** กลับมาที่แอพ (มีโฟกัสแล้วถึงอ่านคลิปบอร์ดได้) → ให้เว็บเช็กลิงก์ที่คัดลอกไว้ */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) web.postDelayed({ web.evaluateJavascript("window.checkClip&&checkClip()", null) }, 250)
+    }
+
     /** รับจุดหมายจากแอพอื่น: geo:, google.navigation:, ลิงก์แชร์ */
     private fun handleIntent(i: Intent?): Boolean {
         if (i == null) return false

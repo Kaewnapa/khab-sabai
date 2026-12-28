@@ -81,6 +81,9 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 
 #offer{position:fixed;left:10px;right:10px;bottom:calc(100px + env(safe-area-inset-bottom));background:linear-gradient(145deg,rgba(6,78,59,.92),rgba(4,47,46,.92));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(52,211,153,.35);color:#fff;border-radius:18px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:6;box-shadow:0 12px 30px rgba(0,0,0,.45);font-size:16px;font-weight:500}
 #offer span{flex:1}#offer .btn{padding:10px 12px;font-size:15px}
+#clipBar{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:7;display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:18px;background:linear-gradient(145deg,rgba(6,78,59,.94),rgba(4,47,46,.94));border:1px solid rgba(52,211,153,.4);box-shadow:0 12px 30px rgba(0,0,0,.45);color:#fff}
+#clipBar span{flex:1;min-width:0}#clipBar b{font-weight:500;display:block}#clipBar small{display:block;color:#a7f3d0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#clipBar .btn{padding:10px 14px;font-size:16px}
 .dlg{position:fixed;inset:0;background:rgba(2,6,15,.6);z-index:30;display:grid;place-items:center;padding:16px}
 .dlg .box{background:linear-gradient(160deg,#121b2f,#0a1020);border:1px solid var(--line);border-radius:24px;padding:20px;max-width:440px;width:100%;font-size:15px;line-height:1.55;color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.6);max-height:88vh;overflow:auto}
 .dlg ol{padding-left:20px;margin:6px 0 10px}.dlg a{color:var(--cy);font-weight:500}
@@ -162,6 +165,7 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
   <div class="row" style="margin-top:14px"><button class="btn" id="vTest">ทดลองฟังเสียง</button><button class="btn alt" id="vClose">ปิด</button></div>
   <small>อยากได้เสียงนุ่มขึ้น: ตั้งค่ามือถือ → การช่วยเหลือพิเศษ → เอาต์พุตการอ่านออกเสียง (Text-to-speech) → เลือก "Google" → ติดตั้งข้อมูลเสียงภาษาไทย แล้วกลับมาเลือกเสียงที่นี่</small>
 </div></div>
+<div id="clipBar" class="hide"><span><b>พบลิงก์/พิกัดที่คัดลอกไว้</b><small id="clipT"></small></span><button class="btn go" id="clipGo">ไปที่นี่</button><button class="btn alt" id="clipX">✕</button></div>
 <div id="offer" class="hide"><span id="offerT">–</span><button class="btn alt" id="offerUndo">ใช้เส้นเดิม</button></div>
 <div id="tkDlg" class="dlg hide"><div class="box">
   <b style="font-size:19px">เปิดดูการจราจร</b>
@@ -418,6 +422,22 @@ $('bPaste').onclick=async()=>{
     $('q').value=t.replace(/\s+/g,' ');if(LINKRX.test(t))handleLink(t);else doSearch(t);}
   catch(e){toast('กดค้างในช่องค้นหาแล้วเลือก "วาง" แทนได้ครับ',3000);$('q').focus();}
 };
+/* คัดลอกลิงก์จาก Google Maps / Bolt แล้วเปิดแอพ → ขึ้นปุ่ม "ไปที่นี่" ให้เอง */
+let clipSeen=lsGet('clipSeen')||'',clipText='';
+function checkClip(){
+  if(!window.KhabNative||nav)return;
+  let t='';try{t=(KhabNative.readClipboard()||'').trim();}catch(e){}
+  if(!t||t===clipSeen||!LINKRX.test(t))return;
+  clipSeen=t;lsSet('clipSeen',t);clipText=t;
+  $('clipT').textContent=t.replace(/\s+/g,' ').slice(0,80);$('clipBar').classList.remove('hide');
+  clearTimeout(checkClip.h);checkClip.h=setTimeout(()=>$('clipBar').classList.add('hide'),20000);
+}
+$('clipGo').onclick=()=>{$('clipBar').classList.add('hide');$('q').value=clipText.replace(/\s+/g,' ');handleLink(clipText);};
+$('clipX').onclick=()=>$('clipBar').classList.add('hide');
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(checkClip,700);});
+window.addEventListener('focus',()=>setTimeout(checkClip,300));
+setTimeout(checkClip,1500);
+window.checkClip=checkClip;
 $('sForm').onsubmit=async e=>{
   e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();
   if(LINKRX.test(q)){handleLink(q);return;}
