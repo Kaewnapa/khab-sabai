@@ -8,6 +8,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.provider.Settings
 import android.view.WindowManager
 import android.webkit.*
 import android.widget.Toast
@@ -22,6 +27,31 @@ class MainActivity : AppCompatActivity() {
     private lateinit var voice: Voice
     private val scope = MainScope()
     private var geoCb: Pair<String, GeolocationPermissions.Callback>? = null
+    private var locOn = false
+    private val lm by lazy { getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+    private var lastGps = 0L
+
+    /** ส่งตำแหน่งจาก GPS ของเครื่องให้แผนที่ในเว็บ */
+    private val locL = LocationListener { l: Location ->
+        if (l.provider == LocationManager.GPS_PROVIDER) lastGps = System.currentTimeMillis()
+        else if (System.currentTimeMillis() - lastGps < 5000) return@LocationListener   // มี GPS แล้ว ไม่ใช้ค่าจากเน็ต
+        val h = if (l.hasBearing()) l.bearing.toString() else "null"
+        val sp = if (l.hasSpeed()) l.speed.toString() else "null"
+        web.evaluateJavascript("window.khabPos&&khabPos(${l.longitude},${l.latitude},$h,$sp,${l.accuracy})", null)
+    }
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun startLoc() {
+        if (locOn || !hasLoc()) return
+        val gpsOn = try { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) } catch (_: Exception) { false }
+        if (!gpsOn) web.postDelayed({ web.evaluateJavascript("window.khabGpsErr&&khabGpsErr('GPS ของมือถือปิดอยู่ ดึงแถบด้านบนลงมาแล้วเปิด \"ตำแหน่ง\"')", null) }, 2500)
+        try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, locL, Looper.getMainLooper()); locOn = true } catch (_: Exception) {}
+        try { lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 0f, locL, Looper.getMainLooper()); locOn = true } catch (_: Exception) {}
+        try {
+            (lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))?.let { l ->
+                web.postDelayed({ web.evaluateJavascript("window.khabPos&&khabPos(${l.longitude},${l.latitude},null,0,${l.accuracy})", null) }, 1500)
+            }
+        } catch (_: Exception) {}
+    }
 
     companion object { const val HOME = "https://kaewnapa.github.io/khab-sabai/" }
 
@@ -94,11 +124,16 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, g: IntArray) {
         super.onRequestPermissionsResult(rc, p, g)
         geoCb?.let { (o, cb) -> cb.invoke(o, hasLoc(), true) }; geoCb = null
+        if (hasLoc()) startLoc() else {
+            Toast.makeText(this, "ขับสบายต้องใช้ตำแหน่ง: กด สิทธิ์ → ตำแหน่ง → อนุญาตเสมอ/ขณะใช้แอป", Toast.LENGTH_LONG).show()
+            try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+        }
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
-    override fun onDestroy() { voice.shutdown(); scope.cancel(); web.destroy(); super.onDestroy() }
+    override fun onResume() { super.onResume(); startLoc() }
+    override fun onDestroy() { try { lm.removeUpdates(locL) } catch (_: Exception) {}; voice.shutdown(); scope.cancel(); web.destroy(); super.onDestroy() }
 
     /** ฟังก์ชันที่เว็บแอพเรียกได้ผ่าน window.KhabNative */
     inner class Bridge {

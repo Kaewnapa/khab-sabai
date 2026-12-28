@@ -384,12 +384,16 @@ map.on('dragstart',()=>{if(nav)follow=false;$('bCenter').classList.add('act');})
 map.on('click',e=>{if(nav)return;setDest([e.lngLat.lng,e.lngLat.lat],'จุดที่ปักหมุด');});
 
 /* ========== GPS ========== */
+// ในแอพ Android: แอพอ่าน GPS เองแล้วส่งมาที่นี่ (แม่นและไม่โดนบล็อก)
+let nativePos=false;
+window.khabPos=(lng,lat,h,sp,acc)=>{nativePos=true;if(sim)return;onPos([lng,lat],h,sp,acc);};
+window.khabGpsErr=(m)=>{if(!hasFix)toast(m,5000);};
 if('geolocation' in navigator){
   navigator.geolocation.watchPosition(p=>{
-    if(sim)return;
+    if(sim||nativePos)return;
     const c=[p.coords.longitude,p.coords.latitude];
     onPos(c,p.coords.heading,p.coords.speed,p.coords.accuracy);
-  },err=>{if(!hasFix)toast('ใช้ GPS ไม่ได้: '+(err.code===1?'ยังไม่อนุญาตตำแหน่ง':'หาสัญญาณไม่เจอ'),4000);},
+  },err=>{if(!hasFix&&!window.KhabNative)toast('ใช้ GPS ไม่ได้: '+(err.code===1?'ยังไม่อนุญาตตำแหน่ง':'หาสัญญาณไม่เจอ'),4000);},
   {enableHighAccuracy:true,maximumAge:0,timeout:15000});
 }else toast('อุปกรณ์นี้ไม่รองรับ GPS');
 
@@ -629,6 +633,7 @@ $('svOk').onclick=()=>{
 /* ========== เริ่ม / จบ การนำทาง ========== */
 async function startNav(simulate){
   if(!rt)return;
+  if(!simulate&&!me){toast('ยังไม่มีตำแหน่ง GPS: เปิด GPS ในมือถือ และอนุญาตตำแหน่งให้แอพขับสบาย แล้วรอสักครู่',5000);return;}
   nav=true;follow=true;spoken={};lastStep=-1;offCount=0;lastIdx=0;
   $('sheet').classList.add('hide');$('hud').classList.remove('hide');$('banner').classList.remove('hide');$('bCenter').classList.remove('act');
   try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}
