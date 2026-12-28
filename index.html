@@ -523,6 +523,7 @@ function build(route){
   return {coords,cum,steps,total:cum[cum.length-1],duration:route.duration};
 }
 async function setDest(c,label){
+  if(me&&dist(me,c)<60){toast('ตอนนี้อยู่ที่ '+(label||'จุดหมาย')+' แล้ว',3500);return;}
   dest=c;destLabel=label;addRecent(c,label);try{window.KhabNative&&KhabNative.setDest(c[1],c[0],label||'');}catch(e){}destM.setLngLat(c).addTo(map);
   const from=me||[map.getCenter().lng,map.getCenter().lat];
   if(!me)toast('ยังไม่มีตำแหน่ง GPS ใช้กลางแผนที่เป็นจุดเริ่มแทน',3000);
@@ -607,13 +608,31 @@ async function nearChargers(){
 document.querySelectorAll('#chips button').forEach(b=>b.onclick=()=>{
   const k=b.dataset.k;
   if(b.classList.contains('on')){chipOn('');$('results').innerHTML='';return;}
-  if(k==='home'){const h=places.find(p=>p.type==='home');
-    if(h){$('results').innerHTML='';setDest([h.lng,h.lat],'บ้าน');}
-    else{chipOn('home');$('results').innerHTML='';$('results').append(head('ยังไม่ได้ตั้งบ้าน: ค้นหาที่อยู่บ้าน หรือแตะแผนที่ แล้วกด "บันทึก" → บ้าน'));}
-    return;}
+  if(k==='home'){homePanel();return;}
   if(k==='near'){nearChargers();return;}
   showList(k);
 });
+// แผงบ้าน: ไปบ้าน / ดูบนแผนที่ / ตั้งตำแหน่งตอนนี้เป็นบ้าน / ลบ
+function setHome(c,name){places=places.filter(p=>p.type!=='home');places.push({type:'home',name:name||'บ้าน',lat:+c[1].toFixed(6),lng:+c[0].toFixed(6)});savePlaces();}
+function homePanel(){
+  const R=$('results');R.innerHTML='';chipOn('home');
+  const h=places.find(p=>p.type==='home');
+  const btn=(t,cls,fn)=>{const b=document.createElement('button');b.className='btn '+cls;b.textContent=t;b.onclick=fn;return b;};
+  const box=document.createElement('div');box.className='row';box.style.cssText='padding:10px 0;border:0';
+  if(h){
+    const far=me?dist(me,[h.lng,h.lat]):null;
+    R.append(head('บ้านที่บันทึกไว้: '+h.lat.toFixed(5)+', '+h.lng.toFixed(5)+(far!=null?' · ห่างจากตรงนี้ '+fmtD(far):'')));
+    if(far!=null&&far<200){R.append(head('ตอนนี้อยู่ที่บ้านแล้ว'));}
+    else box.append(btn('ไปบ้าน','go',()=>{R.innerHTML='';chipOn('');setDest([h.lng,h.lat],'บ้าน');}));
+    box.append(btn('ดูบนแผนที่','alt',()=>{destM.setLngLat([h.lng,h.lat]).addTo(map);map.flyTo({center:[h.lng,h.lat],zoom:17,pitch:0});}));
+  }else R.append(head('ยังไม่ได้ตั้งบ้าน'));
+  box.append(btn('ตั้งตำแหน่งตอนนี้เป็นบ้าน','alt',()=>{
+    if(!me){toast('ยังไม่มีตำแหน่ง GPS รอสักครู่แล้วลองใหม่');return;}
+    setHome(me,'บ้าน');toast('ตั้งตำแหน่งตอนนี้เป็นบ้านแล้ว');homePanel();}));
+  if(h)box.append(btn('ลบบ้าน','alt',()=>{places=places.filter(p=>p.type!=='home');savePlaces();toast('ลบบ้านแล้ว');homePanel();}));
+  R.append(box);
+  if(!h)R.append(head('หรือค้นหาที่อยู่บ้าน / แตะแผนที่ แล้วกด "บันทึก" → บ้าน'));
+}
 // หน้าต่างบันทึก
 let svType='star',svPos=null;
 function openSave(c,name){svPos=c;$('svName').value=name||'';svType='star';
