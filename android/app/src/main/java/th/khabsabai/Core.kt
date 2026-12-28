@@ -103,7 +103,18 @@ object Geo {
                     u = URL(URL(u), loc).toString(); continue
                 }
                 val body = c.inputStream.bufferedReader().use { it.readText() }
-                return coordsFrom(u) ?: coordsFrom(body)
+                coordsFrom(u)?.let { return it }
+                coordsFrom(body)?.let { return it }
+                // บางครั้งหน้ามือถือไม่มีพิกัด ลองขอแบบหน้าคอมพิวเตอร์อีกครั้ง
+                val c2 = (URL(u).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000; readTimeout = 8000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36")
+                    setRequestProperty("Accept-Language", "th,en;q=0.8")
+                }
+                try {
+                    val b2 = c2.inputStream.bufferedReader().use { it.readText() }
+                    return coordsFrom(c2.url.toString()) ?: coordsFrom(b2)
+                } finally { c2.disconnect() }
             } finally { c.disconnect() }
         }
         return null

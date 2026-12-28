@@ -411,6 +411,13 @@ async function handleLink(text){
   $('results').innerHTML='<div>กำลังอ่านพิกัดจากลิงก์…</div>';
   let c=coordsFrom(text);
   if(!c){const w=text.match(/waze\.com\/ul\/h([0-9a-z]+)/i);if(w)c=geohash(w[1]);}
+  // ในแอพ Android: ให้แอพเปิดลิงก์เอง (เร็วและไม่ต้องผ่านตัวกลาง)
+  if(!c&&window.KhabNative&&KhabNative.resolveLink&&/https?:\/\//.test(text)){
+    c=await new Promise(res=>{const cb='kcb'+Date.now();let done=false;
+      window[cb]=(la,lo,lb)=>{if(done)return;done=true;delete window[cb];res(la==null?null:[lo,la]);};
+      try{KhabNative.resolveLink(text,cb);}catch(e){done=true;res(null);}
+      setTimeout(()=>{if(!done){done=true;res(null);}},15000);});
+  }
   if(!c){const sh=text.match(/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\/\S+/);if(sh)c=await resolveShort(sh[0]);}
   const nm=nameFrom(text);
   if(c){$('results').innerHTML='';setDest(c,nm||('พิกัด '+c[1].toFixed(5)+', '+c[0].toFixed(5)));return true;}

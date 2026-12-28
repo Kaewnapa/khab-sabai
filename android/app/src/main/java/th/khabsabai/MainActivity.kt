@@ -112,6 +112,15 @@ class MainActivity : AppCompatActivity() {
             return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
         }
         @JavascriptInterface fun isApp(): Boolean = true
+        /** เปิดลิงก์สั้น (maps.app.goo.gl ฯลฯ) จากในแอพโดยตรง แล้วส่งพิกัดกลับให้เว็บ */
+        @JavascriptInterface fun resolveLink(text: String, cb: String) {
+            if (!Regex("^[A-Za-z0-9_]+$").matches(cb)) return
+            scope.launch {
+                val d = withContext(Dispatchers.IO) { try { Geo.parseAny(text) } catch (e: Exception) { null } }
+                val js = if (d != null) "window.$cb&&$cb(${d.lat},${d.lng},${org.json.JSONObject.quote(d.label)})" else "window.$cb&&$cb(null)"
+                web.evaluateJavascript(js, null)
+            }
+        }
         @JavascriptInterface fun setTomTomKey(k: String) { TomTom.saveKey(this@MainActivity, k.ifEmpty { null }) }
     }
 }
