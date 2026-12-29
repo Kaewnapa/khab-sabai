@@ -380,7 +380,10 @@ function setTurn(n,next){
 function empty(){return {type:'FeatureCollection',features:[]};}
 function line(c){return {type:'Feature',geometry:{type:'LineString',coordinates:c}};}
 
-map.on('dragstart',()=>{if(nav)follow=false;$('bCenter').classList.add('act');});
+// นิ้วเลื่อน/ซูม/หมุนแผนที่ = หยุดตามรถชั่วคราว แล้วกลับมาตามเองใน 8 วินาที
+let lastTouch=0;
+function userMoved(e){if(e&&e.originalEvent===undefined)return;follow=false;lastTouch=Date.now();$('bCenter').classList.add('act');}
+map.on('dragstart',userMoved);map.on('zoomstart',userMoved);map.on('rotatestart',userMoved);map.on('pitchstart',userMoved);
 map.on('click',e=>{if(nav)return;setDest([e.lngLat.lng,e.lngLat.lat],'จุดที่ปักหมุด');});
 
 /* ========== GPS ========== */
@@ -402,7 +405,9 @@ function onPos(c,heading,speed,acc){
   if(heading!=null&&!isNaN(heading)&&meSpeed>1)meHead=heading;else if(prev&&dist(prev,c)>3)meHead=brg(prev,c);
   puck.setLngLat(c).setRotation(meHead);
   if(!hasFix){hasFix=true;puck.addTo(map);if(!nav&&!dest)map.jumpTo({center:c,zoom:15});}
+  if(!follow&&lastTouch&&Date.now()-lastTouch>8000){follow=true;$('bCenter').classList.remove('act');}
   if(nav)tick();
+  else if(follow&&!dest&&!sim)map.easeTo({center:c,duration:900,easing:t=>t});  // ยังไม่นำทาง: แผนที่เลื่อนตามลูกศร (ทิศเหนืออยู่บน)
 }
 
 /* ========== ค้นหา ========== */
