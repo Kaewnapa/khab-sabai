@@ -98,6 +98,31 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 #results .hd{color:var(--mute);font-size:13px;padding:12px 4px 4px;border:0}
 .seg{display:flex;gap:6px}.seg button{flex:1;padding:11px 6px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:15px}
 .seg button.on{background:linear-gradient(145deg,#22d3ee,#2563eb);border-color:transparent;color:#fff}
+/* ป้ายทางหลวงไทย */
+#sign{display:flex;align-items:center;gap:12px;margin:8px;padding:10px 14px;border-radius:14px;background:#0a7a3c;border:3px solid #fff;box-shadow:inset 0 0 0 2px #0a7a3c,0 6px 16px rgba(0,0,0,.35);color:#fff}
+#banner.signMode{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#banner.signMode #bTop{display:none}
+#banner.signMode #lanes,#banner.signMode #bNext{margin:0 8px;border-radius:12px;background:rgba(6,40,22,.92);border:0}
+#banner.signMode #bNext{margin-top:6px}
+#sgShield{position:relative;width:58px;height:68px;flex:none}#sgShield svg{width:100%;height:100%}
+#sgNum{position:absolute;inset:6px 0 0;display:grid;place-items:center;font-size:26px;font-weight:600;color:#fff;letter-spacing:-1px}
+#sgShield.hide{display:none}
+#sgTx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+#sgTop{font-size:15px;opacity:.9}#sgAct{font-size:34px;font-weight:600;letter-spacing:-.3px}
+#sgDest{font-size:16px;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sgArrow{width:64px;height:64px;flex:none}
+/* แผนผังทางแยก */
+#sch{position:fixed;left:10px;right:10px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:4;border-radius:20px;overflow:hidden;background:#f3eee4;color:#1b1b1b;box-shadow:0 18px 40px rgba(0,0,0,.5);border:2px solid #fff}
+#schTitle{position:absolute;left:10px;top:8px;z-index:2;background:#fff;border:2px solid #111;border-radius:10px;padding:2px 10px;font-weight:600;font-size:15px}
+#schSvg{display:block;width:100%;height:min(30vh,230px)}
+#schCards{display:flex;gap:6px;padding:8px 8px 4px}
+#schCards div{flex:1;min-width:0;border:2px solid #222;border-radius:10px;padding:5px 4px;text-align:center;background:#fff;line-height:1.2}
+#schCards div.now{background:#f4c542}#schCards div.done{opacity:.45}
+#schCards i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#0a7a3c;color:#fff;font-style:normal;font-size:12px;font-weight:600}
+#schCards b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#schCards small{display:block;font-size:12px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#schSum{margin:2px 8px 8px;padding:6px 10px;border:2px solid #111;border-radius:10px;background:#fff;text-align:center;font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#schSum em{font-style:normal;background:#bfe8cf;padding:0 4px;border-radius:4px}
 .dlg{position:fixed;inset:0;background:rgba(2,6,15,.6);z-index:30;display:grid;place-items:center;padding:16px}
 .dlg .box{background:linear-gradient(160deg,#121b2f,#0a1020);border:1px solid var(--line);border-radius:24px;padding:20px;max-width:440px;width:100%;font-size:15px;line-height:1.55;color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.6);max-height:88vh;overflow:auto}
 .dlg ol{padding-left:20px;margin:6px 0 10px}.dlg a{color:var(--cy);font-weight:500}
@@ -120,6 +145,11 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 <div id="map"></div>
 
 <div id="banner" class="hide">
+  <div id="sign" class="hide">
+    <div id="sgShield"><svg viewBox="0 0 60 70"><path d="M30 3 C20 8 10 8 4 6 L4 34 C4 52 18 62 30 67 C42 62 56 52 56 34 L56 6 C50 8 40 8 30 3Z" fill="#fff" stroke="#111" stroke-width="3"/><path d="M30 9 C21 13 13 13 9 12 L9 34 C9 49 20 57 30 61 C40 57 51 49 51 34 L51 12 C47 13 39 13 30 9Z" fill="#111"/></svg><b id="sgNum"></b></div>
+    <div id="sgTx"><small id="sgTop"></small><b id="sgAct">–</b><span id="sgDest"></span></div>
+    <div id="sgArrow"></div>
+  </div>
   <div id="bTop">
     <div id="bIcon"></div>
     <div style="flex:1;min-width:0">
@@ -130,6 +160,13 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
   </div>
   <div id="lanes" class="hide"></div>
   <div id="bNext" class="hide"></div>
+</div>
+
+<div id="sch" class="hide">
+  <div id="schTitle"></div>
+  <svg id="schSvg" viewBox="0 0 360 260" preserveAspectRatio="xMidYMid slice"></svg>
+  <div id="schCards"></div>
+  <div id="schSum"></div>
 </div>
 
 <div id="fabs">
@@ -183,6 +220,7 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
   <label for="vEnd">คำลงท้าย</label><select id="vEnd"><option value="ค่ะ">ค่ะ</option><option value="ครับ">ครับ</option><option value="">ไม่ใส่</option></select>
   <label for="vRate">ความเร็วการพูด <span id="vRateT"></span></label><input type="range" id="vRate" min="0.75" max="1.15" step="0.05">
   <label class="chk"><input type="checkbox" id="vChime"> เสียงกระดิ่งเบาๆ ก่อนพูด</label>
+  <label for="gStyle">รูปแบบป้ายบอกทาง</label><select id="gStyle"><option value="sign">ป้ายทางหลวงไทย + แผนผังทางแยก</option><option value="glass">กระจกไฮเทค + ภาพ 3D ทางแยก</option></select>
   <label for="thm">ธีมแผนที่</label><select id="thm"><option value="dark">กลางคืน (มืด หรู)</option><option value="light">กลางวัน (สว่าง)</option></select>
   <div class="row" style="margin-top:14px"><button class="btn" id="vTest">ทดลองฟังเสียง</button><button class="btn alt" id="vClose">ปิด</button></div>
   <small>อยากได้เสียงนุ่มขึ้น: ตั้งค่ามือถือ → การช่วยเหลือพิเศษ → เอาต์พุตการอ่านออกเสียง (Text-to-speech) → เลือก "Google" → ติดตั้งข้อมูลเสียงภาษาไทย แล้วกลับมาเลือกเสียงที่นี่</small>
@@ -665,7 +703,7 @@ async function startNav(simulate){
   if(simulate)startSim();else if(me)tick();
 }
 function stopNav(){
-  nav=false;stopSim();jvHide();clearTurn();trafficEta=null;slowSince=0;$('offer').classList.add('hide');JV.step=-1;JV.closed=-1;
+  nav=false;stopSim();jvHide();schHide();clearTurn();trafficEta=null;slowSince=0;$('offer').classList.add('hide');JV.step=-1;JV.closed=-1;
   $('banner').classList.add('hide');$('hud').classList.add('hide');$('sheet').classList.remove('hide');
   try{wakeLock&&wakeLock.release();}catch(e){}wakeLock=null;
   map.easeTo({pitch:0,bearing:0,zoom:14,padding:{top:0,bottom:0,left:0,right:0},duration:600});
@@ -738,9 +776,10 @@ function tick(){
       $('bNext').classList.remove('hide');
     }else $('bNext').classList.add('hide');
     voice(k+1,next,after,dMan);
-    jvUpdate(k+1,next,dMan,s);
+    signUpdate(next,dMan);
+    if(gStyle==='sign'){jvHide();schUpdate(k,next,after,dMan);}else{schHide();jvUpdate(k+1,next,dMan,s);}
     setTurn(k+1,next);
-  }else jvHide();
+  }else{jvHide();schHide();}
 
   // แถบล่าง
   let sec=rt.duration*(remain/rt.total),tx='';
@@ -766,6 +805,77 @@ function tick(){
 /* ภาพ 3D ทางแยกข้างหน้า (โผล่อัตโนมัติเมื่อใกล้ทางแยก) */
 const JV={step:-1,D:null,tries:0,closed:-1};
 function jvHide(){$('jv').classList.add('hide');}
+
+/* ========== ป้ายทางหลวงไทย + แผนผังทางแยก ========== */
+let gStyle=lsGet('gStyle')||'sign';
+function applyGStyle(){$('banner').classList.toggle('signMode',gStyle==='sign');$('sign').classList.toggle('hide',gStyle!=='sign');if(gStyle!=='sign')schHide();}
+applyGStyle();
+function refNum(st){const m=((st&&st.ref)||'').match(/\d+/);return m?m[0]:'';}
+function actOf(st){return instr(st).split(/ เข้าสู่ | ไป /)[0];}
+function destOf(st){return st.destinations||st.name||st.ref||'';}
+function signUpdate(next,dMan){
+  if(gStyle!=='sign')return;
+  const m=next.maneuver,num=refNum(next);
+  $('sgShield').classList.toggle('hide',!num);$('sgNum').textContent=num;
+  $('sgTop').textContent='อีก '+fmtD(dMan);
+  $('sgAct').textContent=actOf(next);
+  const d=destOf(next);$('sgDest').textContent=d?(next.destinations?'ไป ':'เข้า ')+d:'';
+  $('sgArrow').innerHTML=arrow(m.type,m.modifier||'straight',m.exit,undefined,undefined,turnAng(m));
+}
+function schHide(){$('sch').classList.add('hide');}
+const SCH_BORING=new Set(['new name','depart','arrive','notification']);
+function schUpdate(k,next,after,dMan){
+  const m=next.maneuver;
+  const boring=SCH_BORING.has(m.type)||((m.type==='continue'||m.type==='turn')&&(m.modifier||'straight')==='straight');
+  if(boring||dMan>600){schHide();return;}
+  if(schUpdate.n!==k+1){schUpdate.n=k+1;drawSchem(next);}
+  const cur=rt.steps[k],road=st=>st.name||(st.ref?'สาย '+refNum(st):'');
+  const c1={t:road(cur)||'ทางที่วิ่งอยู่',s:'ทางที่วิ่งอยู่'};
+  const c2={t:actOf(next),s:refNum(next)?'ตามสาย '+refNum(next):(road(next)||fmtD(dMan))};
+  const c3=after?{t:after.maneuver.type==='arrive'?'ถึงจุดหมาย':actOf(after),s:road(after)||destOf(after)||''}:{t:'ถึงจุดหมาย',s:destLabel||''};
+  $('schCards').innerHTML=[c1,c2,c3].map((c,i)=>'<div class="'+(i===0?'done':i===1?'now':'')+'"><i>'+(i+1)+'</i><b>'+esc(c.t)+'</b><small>'+esc(c.s)+'</small></div>').join('');
+  const dd=destOf(next);
+  $('schSum').innerHTML=esc(road(cur)?road(cur)+' ':'')+'<em>'+esc(actOf(next))+'</em>'+esc(dd?(next.destinations?' ไป ':' เข้า ')+dd:'');
+  $('schTitle').textContent='อีก '+fmtD(dMan);
+  $('sch').classList.remove('hide');
+}
+// วาดแผนผังทางแยกจากมุมมองคนขับ (ทิศที่วิ่งชี้ขึ้นบน)
+function drawSchem(st){
+  const m=st.maneuver,it=(st.intersections&&st.intersections[0])||{};
+  const B=it.bearings||[];let head,outB;
+  if(B.length&&it.in!=null)head=(B[it.in]+180)%360;else head=m.bearing_before||0;
+  outB=(B.length&&it.out!=null)?B[it.out]:(m.bearing_after||head);
+  const cx=180,cy=120,R=260,rad=a=>a*Math.PI/180;
+  const P=(a,r)=>[cx+r*Math.sin(rad(a)),cy-r*Math.cos(rad(a))];
+  const rel=b=>((b-head)%360+360)%360;
+  const isRb=/roundabout|rotary/.test(m.type);
+  let g='<rect width="360" height="260" fill="#f3eee4"/>';
+  // ถนนทุกเส้นที่มาบรรจบ
+  const roads=B.length?B.map(rel):[180,rel(outB)];
+  const inIdx=it.in;
+  roads.forEach((a,i)=>{const [x,y]=P(a,R);const main=(i===inIdx||i===it.out);
+    g+='<line x1="'+cx+'" y1="'+cy+'" x2="'+x.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="#c6ccd8" stroke-width="'+(main?64:44)+'" stroke-linecap="butt"/>';});
+  roads.forEach((a,i)=>{const [x,y]=P(a,R),[x0,y0]=P(a,isRb?60:38);
+    g+='<line x1="'+x0.toFixed(1)+'" y1="'+y0.toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="#fff" stroke-width="3" stroke-dasharray="14 12"/>';});
+  if(isRb)g+='<circle cx="'+cx+'" cy="'+cy+'" r="48" fill="none" stroke="#c6ccd8" stroke-width="30"/><circle cx="'+cx+'" cy="'+cy+'" r="30" fill="#bfe0c4"/>';
+  // เส้นทางที่ต้องไป (สีเขียว)
+  const ao=rel(outB),[ox,oy]=P(ao,200);
+  let path;
+  if(isRb){const r=48,te=rad(ao),ex=cx+r*Math.sin(te),ey=cy-r*Math.cos(te),sw=((ao-180)%360+360)%360||360;
+    path='M'+cx+' 270 L'+cx+' '+(cy+r)+' A'+r+' '+r+' 0 '+(sw>180?1:0)+' 1 '+ex.toFixed(1)+' '+ey.toFixed(1)+' L'+ox.toFixed(1)+' '+oy.toFixed(1);}
+  else{const [qx,qy]=P(ao,42);path='M'+cx+' 270 L'+cx+' '+(cy+42)+' Q'+cx+' '+cy+' '+qx.toFixed(1)+' '+qy.toFixed(1)+' L'+ox.toFixed(1)+' '+oy.toFixed(1);}
+  g+='<path d="'+path+'" fill="none" stroke="#7fc79a" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>';
+  g+='<path d="'+path+'" fill="none" stroke="#178a47" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>';
+  // รถ
+  g+='<g transform="translate('+cx+' 222)"><rect x="-16" y="-27" width="32" height="54" rx="10" fill="#1d8a4c" stroke="#123" stroke-width="3"/><rect x="-10" y="-17" width="20" height="10" rx="3" fill="#fff"/><rect x="-10" y="4" width="20" height="9" rx="3" fill="#fff"/></g>';
+  // ป้ายชื่อทางออก
+  const num=refNum(st),nm=st.destinations||st.name||'';
+  if(num||nm){const [lx,ly]=P(ao,120),w=Math.min(190,40+(nm.length*9)),x=Math.max(6,Math.min(354-w,lx-w/2)),y=Math.max(30,Math.min(150,ly-18));
+    g+='<g><rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w+'" height="34" rx="7" fill="#0a7a3c" stroke="#fff" stroke-width="2.5"/>'+
+      (num?'<rect x="'+(x+6).toFixed(1)+'" y="'+(y+5).toFixed(1)+'" width="26" height="24" rx="4" fill="#fff"/><text x="'+(x+19).toFixed(1)+'" y="'+(y+23).toFixed(1)+'" text-anchor="middle" font-size="16" font-weight="700" fill="#111" font-family="Kanit,sans-serif">'+esc(num)+'</text>':'')+
+      '<text x="'+(x+(num?38:10)).toFixed(1)+'" y="'+(y+23).toFixed(1)+'" font-size="15" font-weight="600" fill="#fff" font-family="Kanit,sans-serif">'+esc(nm.slice(0,16))+'</text></g>';}
+  $('schSvg').innerHTML=g;
+}
 function jvUpdate(n,next,dMan,s){
   const t=next.maneuver.type,m=next.maneuver.modifier||'straight';
   const boring=['arrive','depart','new name'].includes(t)||(t==='continue'&&m==='straight');
@@ -916,7 +1026,7 @@ $('tkClose').onclick=()=>$('tkDlg').classList.add('hide');
 const ICON_SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',ICON_MUTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>';
 function syncMute(){$('bMute').innerHTML=muted?ICON_MUTE:ICON_SPK;}
 syncMute();
-$('bMute').onclick=()=>{pickVoice();$('vOn').checked=!muted;$('vEnd').value=VO.end;$('vRate').value=VO.rate;$('vRateT').textContent=VO.rate.toFixed(2)+'x';$('vChime').checked=VO.chime;$('thm').value=theme;$('vDlg').classList.remove('hide');};
+$('bMute').onclick=()=>{pickVoice();$('vOn').checked=!muted;$('vEnd').value=VO.end;$('vRate').value=VO.rate;$('vRateT').textContent=VO.rate.toFixed(2)+'x';$('vChime').checked=VO.chime;$('gStyle').value=gStyle;$('thm').value=theme;$('vDlg').classList.remove('hide');};
 function syncNative(){try{window.KhabNative&&KhabNative.setVoice(VO.end,VO.rate,muted);}catch(e){}}
 syncNative();
 $('vOn').onchange=()=>{syncNative.d=1;setTimeout(syncNative,0);muted=!$('vOn').checked;lsSet('vMute',muted?'1':null);syncMute();if(muted)speechSynthesis.cancel();};
@@ -924,6 +1034,7 @@ $('vSel').onchange=()=>{const v=thVoices[+$('vSel').value];if(v){thVoice=v;VO.vo
 $('vEnd').onchange=()=>{VO.end=$('vEnd').value;lsSet('vEnd',VO.end);syncNative();};
 $('vRate').oninput=()=>{VO.rate=+$('vRate').value;$('vRateT').textContent=VO.rate.toFixed(2)+'x';lsSet('vRate',String(VO.rate));syncNative();};
 $('vChime').onchange=()=>{VO.chime=$('vChime').checked;lsSet('vChime',VO.chime?'1':'0');};
+$('gStyle').onchange=()=>{gStyle=$('gStyle').value;lsSet('gStyle',gStyle);applyGStyle();if(nav)tick();};
 $('thm').onchange=()=>{theme=$('thm').value;lsSet('thm',theme);map._fellBack=0;map.setStyle(STYLES[theme]);};
 $('vTest').onclick=()=>say('อีก 300 เมตร เลี้ยวซ้าย เข้าสู่ถนนสุขุมวิท',true);
 $('vClose').onclick=()=>$('vDlg').classList.add('hide');
